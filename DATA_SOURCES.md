@@ -69,7 +69,7 @@ Cross-check: Hamro Patro 2083 holidays, Khatain, embassy holiday list (Tel Aviv)
 
 Holiday flag: `holiday: true` only for holidays for everyone nationwide (Rajpatra 2.1, 6.1,
 7.1, plus the two later decisions). Holidays for a group or region (women, a community, the
-Kathmandu Valley, Terai) are `holiday: false` with a `note`. Fagu Purnima on Chaitra 7 is
+Kathmandu Valley, Terai) are `holiday: false` with a `noteNe`/`noteEn`. Fagu Purnima on Chaitra 7 is
 marked a holiday because it applies to 56 of 77 districts including Kathmandu. Chaitra 8
 (Terai) is not.
 

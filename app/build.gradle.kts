@@ -41,6 +41,13 @@ android {
         }
     }
 
+    sourceSets {
+        getByName("main") {
+            // Built-in yearly data files (data/assets/years/*.json), shipped as assets.
+            assets.srcDir("../data/assets")
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -1,0 +1,12 @@
+<resources>
+    <color name="bg">#FFFBF8F6</color>
+    <color name="surface">#FFFFFFFF</color>
+    <color name="text">#FF1C1B1F</color>
+    <color name="text_secondary">#FF6B6670</color>
+    <color name="holiday">#FFD32F2F</color>
+    <color name="accent">#FF1565C0</color>
+    <color name="today_bg">#331565C0</color>
+    <color name="divider">#1F000000</color>
+    <color name="focus">#FF1565C0</color>
+    <color name="icon_bg">#FFC62828</color>
+</resources>
