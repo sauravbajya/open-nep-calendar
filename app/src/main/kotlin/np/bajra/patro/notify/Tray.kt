@@ -100,10 +100,11 @@ object Tray {
 
         // The BS date twice: in Nepali script, then in English letters. No AD date (user's choice).
         fun line(x: L10n) = "${x.bsDate(d.year, d.month, d.day)} · ${x.weekday(wd)} · ${x.tithi(tithi)}"
-        val title = line(L10n(true))
+        val ne = L10n(true)
+        val title = line(ne)
         val text = line(L10n(false))
         val eventText = events.joinToString(" · ") { l.eventName(it.rec.nameNe, it.rec.nameEn) }
-        val dayDigits = l.digits(d.day)
+        val dayDigits = ne.digits(d.day) // always Nepali digits
 
         val fingerprint = "$todayEpoch|$dayDigits|$title|$text|$eventText"
         val active = nm.activeNotifications.any { it.id == ID }
@@ -169,7 +170,7 @@ object Tray {
         am.setWindow(AlarmManager.RTC, at, 15 * 60 * 1000L, pi)
     }
 
-    /** White-on-transparent status bar icon showing the BS day number. */
+    /** White-on-transparent status bar icon showing the BS day number in Nepali digits. */
     fun dayIcon(ctx: Context, digits: String): Bitmap {
         val px = (24 * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(24)
         val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
