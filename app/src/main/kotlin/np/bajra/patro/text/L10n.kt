@@ -59,7 +59,7 @@ class L10n(val nepali: Boolean) {
     val edit get() = s("सम्पादन", "Edit")
     val addEvent get() = s("कार्यक्रम थप्नुहोस्", "Add event")
     val setTithi get() = s("तिथि परिवर्तन", "Override tithi")
-    val clearTithi get() = s("गणना गरिएको तिथि प्रयोग", "Use calculated tithi")
+    val clearTithi get() = s("मेरो तिथि परिवर्तन हटाउनुहोस्", "Remove my tithi change")
     val tithiLabel get() = s("तिथि", "Tithi")
     val source get() = s("स्रोत", "Source")
     val builtIn get() = s("एपसँगै आएको", "Built-in")

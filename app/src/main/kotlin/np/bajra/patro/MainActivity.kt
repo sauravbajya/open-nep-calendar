@@ -37,6 +37,7 @@ class MainActivity : Activity(), MonthView.Listener {
     private lateinit var todayBtn: TextView
     private lateinit var prevBtn: TextView
     private lateinit var nextBtn: TextView
+    private lateinit var menuBtn: TextView
 
     private val dataListener = Runnable { render() }
 
@@ -113,7 +114,7 @@ class MainActivity : Activity(), MonthView.Listener {
         titles.addView(title); titles.addView(subtitle)
         titles.setOnClickListener { GoToDate.show(this, year, month) { jumpTo(it) } }
         todayBtn = Ui.button(this, l.today) { goToday() }
-        val menuBtn = Ui.button(this, "⋮") { showMenu(it) }.apply { textSize = 22f; contentDescription = l.settings }
+        menuBtn = Ui.button(this, "⋮") { showMenu(it) }.apply { textSize = 22f }
         bar.addView(prevBtn)
         bar.addView(titles, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         bar.addView(nextBtn)
@@ -135,6 +136,7 @@ class MainActivity : Activity(), MonthView.Listener {
 
     private fun refreshStaticLabels() {
         todayBtn.text = l.today
+        menuBtn.contentDescription = l.s("मेनु", "Menu")
         prevBtn.contentDescription = if (l.nepali) "अघिल्लो महिना" else "Previous month"
         nextBtn.contentDescription = if (l.nepali) "अर्को महिना" else "Next month"
     }
