@@ -5,7 +5,8 @@ Kotlin and standard Android Views, with no third-party runtime libraries, ads or
 
 - Month view with BS and AD days, tithi, holidays and events, BS 2000–2090
 - BS ↔ AD conversion ("Go to date")
-- A silent notification with today's date, and the BS day number as its status bar icon
+- A silent notification with today's date, and the day number as its status bar icon
+  (BS in Nepali, AD in English)
 - Your own events, hidden events and tithi corrections
 - Extra data from HTTPS URLs or files
 - Nepali and English, light and dark

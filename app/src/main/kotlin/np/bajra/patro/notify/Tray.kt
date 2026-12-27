@@ -98,10 +98,12 @@ object Tray {
         val tithi = merged.tithi[d.packed]?.value ?: TithiCache.get(todayEpoch)
         val events = merged.eventsOn(d)
 
-        val title = "${l.bsDate(d.year, d.month, d.day)} · ${l.weekday(wd)}"
-        val text = "${l.adDateShort(ad)} · ${l.tithi(tithi)}"
+        // Lead with the calendar that matches the language; the other date goes on the second line.
+        val bs = l.bsDate(d.year, d.month, d.day)
+        val title = "${if (l.nepali) bs else l.adDate(ad)} · ${l.weekday(wd)}"
+        val text = "${if (l.nepali) l.adDateShort(ad) else bs} · ${l.tithi(tithi)}"
         val eventText = events.joinToString(" · ") { l.eventName(it.rec.nameNe, it.rec.nameEn) }
-        val dayDigits = l.digits(d.day)
+        val dayDigits = l.digits(if (l.nepali) d.day else ad.dayOfMonth)
 
         val fingerprint = "$todayEpoch|$title|$text|$eventText"
         val active = nm.activeNotifications.any { it.id == ID }
@@ -167,7 +169,7 @@ object Tray {
         am.setWindow(AlarmManager.RTC, at, 15 * 60 * 1000L, pi)
     }
 
-    /** White-on-transparent status bar icon showing the BS day number. */
+    /** White-on-transparent status bar icon showing the day number (BS in Nepali, AD in English). */
     fun dayIcon(ctx: Context, digits: String): Bitmap {
         val px = (24 * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(24)
         val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
