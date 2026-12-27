@@ -2,6 +2,8 @@ package np.bajra.patro
 
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -14,7 +16,7 @@ import np.bajra.patro.cal.BsDate
 import np.bajra.patro.cal.CalendarTable
 import np.bajra.patro.data.Repo
 import np.bajra.patro.text.L10n
-import np.bajra.patro.ui.DayDetails
+import np.bajra.patro.ui.DayCard
 import np.bajra.patro.ui.GoToDate
 import np.bajra.patro.ui.MonthModel
 import np.bajra.patro.ui.MonthView
@@ -30,10 +32,15 @@ class MainActivity : Activity(), MonthView.Listener {
     private var todayEpoch = 0L
     private var weekendMask = 0
 
+    /** The day shown in the card. */
+    private var selectedEpoch = 0L
+
     private lateinit var title: TextView
     private lateinit var subtitle: TextView
     private lateinit var monthView: MonthView
     private lateinit var eventList: LinearLayout
+    private lateinit var dayCard: LinearLayout
+    private lateinit var scroll: ScrollView
     private lateinit var todayBtn: TextView
     private lateinit var prevBtn: TextView
     private lateinit var nextBtn: TextView
@@ -47,6 +54,7 @@ class MainActivity : Activity(), MonthView.Listener {
         l = prefs.l10n()
         todayEpoch = LocalDate.now().toEpochDay()
         weekendMask = prefs.weekendMask
+        selectedEpoch = savedInstanceState?.getLong("sel", todayEpoch) ?: todayEpoch
 
         val table = Repo.merged.table
         if (savedInstanceState != null) {
@@ -80,6 +88,7 @@ class MainActivity : Activity(), MonthView.Listener {
         val newL = prefs.l10n()
         val now = LocalDate.now().toEpochDay()
         if (newL !== l || now != todayEpoch || prefs.weekendMask != weekendMask) {
+            if (selectedEpoch == todayEpoch) selectedEpoch = now // follow "today" over midnight
             l = newL; todayEpoch = now; weekendMask = prefs.weekendMask
             refreshStaticLabels()
             render()
@@ -89,6 +98,7 @@ class MainActivity : Activity(), MonthView.Listener {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putInt("y", year); outState.putInt("m", month)
+        if (selectedEpoch != todayEpoch) outState.putLong("sel", selectedEpoch)
     }
 
     private fun buildUi() {
@@ -124,12 +134,24 @@ class MainActivity : Activity(), MonthView.Listener {
 
         monthView = MonthView(this)
         monthView.listener = this
-        root.addView(monthView, Ui.lp())
-
-        eventList = Ui.vertical(this, 12f)
-        val scroll = ScrollView(this)
-        scroll.addView(eventList)
-        root.addView(scroll, Ui.lp(h = 0, weight = 1f))
+        dayCard = DayCard.create(this)
+        eventList = Ui.vertical(this)
+        val below = Ui.vertical(this, 12f)
+        below.addView(dayCard, Ui.lp())
+        below.addView(eventList, Ui.lp())
+        scroll = ScrollView(this)
+        scroll.addView(below)
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            // Side by side; the grid scrolls on its own if the screen is too short for its rows.
+            val columns = LinearLayout(this)
+            val full = LinearLayout.LayoutParams.MATCH_PARENT
+            columns.addView(ScrollView(this).apply { addView(monthView) }, Ui.lp(0, full, 1.3f))
+            columns.addView(scroll, Ui.lp(0, full, 1f))
+            root.addView(columns, Ui.lp(h = 0, weight = 1f))
+        } else {
+            root.addView(monthView, Ui.lp())
+            root.addView(scroll, Ui.lp(h = 0, weight = 1f))
+        }
         setContentView(root)
         refreshStaticLabels()
     }
@@ -155,28 +177,55 @@ class MainActivity : Activity(), MonthView.Listener {
         prevBtn.alpha = if (prevBtn.isEnabled) 1f else 0.3f
         nextBtn.alpha = if (nextBtn.isEnabled) 1f else 0.3f
 
+        renderDay()
+        renderEvents(model)
+    }
+
+    /** The selected day: outline in the grid (if visible) and the card below it. */
+    private fun renderDay() {
+        val first = Repo.merged.table.monthStartEpochDay(year, month)
+        val i = selectedEpoch - first
+        monthView.select(if (i in 0 until Repo.merged.table.daysInMonth(year, month)) i.toInt() else -1)
+        DayCard.fill(this, dayCard, selectedEpoch, todayEpoch)
+    }
+
+    private fun renderEvents(model: MonthModel) {
         eventList.removeAllViews()
+        eventList.addView(Ui.text(this, l.eventsIn(month), 14f, R.color.text_secondary, bold = true).apply {
+            setPadding(0, Ui.dp(this@MainActivity, 16f), 0, Ui.dp(this@MainActivity, 4f))
+        })
         var any = false
-        if (model.provisional) {
-            eventList.addView(Ui.text(this, l.provisionalLong, 12f, R.color.text_secondary).apply { setPadding(0, 0, 0, Ui.dp(this@MainActivity, 8f)) })
-        }
         for (i in 0 until model.days) {
-            val d = BsDate(year, month, i + 1)
-            val evs = merged.eventsOn(d)
+            val evs = Repo.merged.eventsOn(BsDate(year, month, i + 1))
             if (evs.isEmpty()) continue
             any = true
             val e = model.epochDayOf(i)
-            val dayLabel = "${l.digits(i + 1)} ${l.weekdayShort(CalendarTable.weekday(e))}"
-            for (ev in evs) {
-                val row = Ui.horizontal(this)
-                row.setPadding(0, Ui.dp(this, 6f), 0, Ui.dp(this, 6f))
-                val color = if (ev.rec.holiday) R.color.holiday else R.color.text
-                row.addView(Ui.text(this, dayLabel, 14f, color, bold = true), Ui.lp(Ui.dp(this, 76f)))
-                val name = l.eventName(ev.rec.nameNe, ev.rec.nameEn) + (l.note(ev.rec.noteNe, ev.rec.noteEn)?.let { "  ·  $it" } ?: "")
-                row.addView(Ui.text(this, name, 14f, color), Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                row.setOnClickListener { onDayTapped(e) }
-                eventList.addView(row)
+            val holiday = model.holiday[i]
+            val color = if (holiday) R.color.holiday else R.color.accent
+            val row = Ui.horizontal(this)
+            row.setPadding(0, Ui.dp(this, 5f), 0, Ui.dp(this, 5f))
+
+            val badge = Ui.vertical(this, 4f).apply {
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(getColor(if (holiday) R.color.holiday_bg else R.color.event_bg))
+                    cornerRadius = Ui.dp(this@MainActivity, 10f).toFloat()
+                }
             }
+            badge.addView(Ui.text(this, model.bsText[i], 17f, color, bold = true).apply { gravity = Gravity.CENTER })
+            badge.addView(Ui.text(this, l.weekdayShort(CalendarTable.weekday(e)), 11f, color).apply { gravity = Gravity.CENTER })
+            row.addView(badge, Ui.lp(Ui.dp(this, 48f)))
+
+            val names = Ui.vertical(this)
+            names.setPadding(Ui.dp(this, 12f), 0, 0, 0)
+            for (ev in evs) {
+                names.addView(Ui.text(this, l.eventName(ev.rec.nameNe, ev.rec.nameEn), 15f, if (ev.rec.holiday) R.color.holiday else R.color.text))
+                l.note(ev.rec.noteNe, ev.rec.noteEn)?.let { names.addView(Ui.text(this, it, 12f, R.color.text_secondary)) }
+            }
+            row.addView(names, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            if (e < todayEpoch) row.alpha = 0.65f
+            row.setOnClickListener { onDayTapped(e) }
+            eventList.addView(row)
         }
         if (!any) eventList.addView(Ui.text(this, l.noEvents, 14f, R.color.text_secondary))
     }
@@ -190,6 +239,7 @@ class MainActivity : Activity(), MonthView.Listener {
         val w = monthView.width.toFloat().coerceAtLeast(1f)
         monthView.animate().translationX(if (delta > 0) -w / 4 else w / 4).alpha(0f).setDuration(90).withEndAction {
             year = y; month = m
+            selectedEpoch = todayEpoch
             render()
             monthView.translationX = if (delta > 0) w / 4 else -w / 4
             monthView.animate().translationX(0f).alpha(1f).setDuration(120).start()
@@ -202,13 +252,16 @@ class MainActivity : Activity(), MonthView.Listener {
         if (!table.isSupported(todayEpoch)) { android.widget.Toast.makeText(this, l.outOfRange, android.widget.Toast.LENGTH_SHORT).show(); return }
         val d = table.fromEpochDay(todayEpoch)
         year = d.year; month = d.month
+        selectedEpoch = todayEpoch
         render()
+        scroll.scrollTo(0, 0)
     }
 
     private fun jumpTo(d: BsDate) {
         year = d.year; month = d.month
+        selectedEpoch = Repo.merged.table.toEpochDay(d)
         render()
-        DayDetails.show(this, Repo.merged.table.toEpochDay(d))
+        scroll.scrollTo(0, 0)
     }
 
     private fun showMenu(anchor: View) {
@@ -229,7 +282,11 @@ class MainActivity : Activity(), MonthView.Listener {
         if (requestCode == App.REQ_NOTIF) np.bajra.patro.notify.Tray.refreshAsync(this, np.bajra.patro.notify.Tray.Reason.APP_OPEN)
     }
 
-    override fun onDayTapped(epochDay: Long) = DayDetails.show(this, epochDay)
+    override fun onDayTapped(epochDay: Long) {
+        selectedEpoch = epochDay
+        renderDay()
+        scroll.smoothScrollTo(0, 0)
+    }
 
     override fun onSwipe(forward: Boolean) = changeMonth(if (forward) 1 else -1)
 }

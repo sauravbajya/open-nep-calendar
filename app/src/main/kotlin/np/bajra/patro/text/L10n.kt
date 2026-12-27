@@ -36,6 +36,16 @@ class L10n(val nepali: Boolean) {
     // UI strings: (Nepali, English)
     fun s(ne: String, en: String) = if (nepali) ne else en
 
+    /** "Today", "Tomorrow", "in 3 days", "3 days ago". */
+    fun relativeDay(n: Long): String = when (n) {
+        0L -> today
+        1L -> s("भोलि", "Tomorrow")
+        -1L -> s("हिजो", "Yesterday")
+        else -> if (n > 0) s("${digits(n.toString())} दिनपछि", "in $n days") else s("${digits((-n).toString())} दिनअघि", "${-n} days ago")
+    }
+
+    val nextHoliday get() = s("अर्को बिदा", "Next holiday")
+    fun eventsIn(m: Int) = s("${bsMonth(m)}का कार्यक्रम", "Events in ${bsMonth(m)}")
     val today get() = s("आज", "Today")
     val goTo get() = s("मिति खोज्नुहोस्", "Go to date")
     val settings get() = s("सेटिङ", "Settings")

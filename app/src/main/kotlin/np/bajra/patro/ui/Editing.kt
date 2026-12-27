@@ -22,11 +22,7 @@ import java.util.UUID
 /** Editing actions for one day: add, change, hide or restore events, and override the tithi. */
 object Editing {
 
-    fun addButtons(a: Activity, b: AlertDialog.Builder, d: BsDate, epochDay: Long) {
-        b.setNeutralButton(Prefs.get(a).l10n().edit) { _, _ -> menu(a, d, epochDay) }
-    }
-
-    private fun menu(a: Activity, d: BsDate, epochDay: Long) {
+    fun menu(a: Activity, d: BsDate, epochDay: Long) {
         val l = Prefs.get(a).l10n()
         val merged = Repo.merged
         val labels = ArrayList<String>()

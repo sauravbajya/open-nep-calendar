@@ -29,6 +29,14 @@ class Merged(
     fun eventsOn(d: BsDate): List<MergedEvent> = events[d.packed] ?: emptyList()
     fun hasHoliday(d: BsDate) = events[d.packed]?.any { it.rec.holiday } == true
 
+    /** The first public holiday after [d], by date. Weekends are not counted. */
+    fun nextHoliday(d: BsDate): Pair<BsDate, MergedEvent>? {
+        var best = Int.MAX_VALUE
+        for ((k, evs) in events) if (k > d.packed && k < best && evs.any { it.rec.holiday }) best = k
+        val ev = events[best]?.first { it.rec.holiday } ?: return null
+        return BsDate(best) to ev
+    }
+
     companion object {
         fun empty(table: CalendarTable) = Merged(table, emptyMap(), emptyMap(), emptyList(), emptyMap())
     }

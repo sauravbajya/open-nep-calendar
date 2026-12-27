@@ -43,13 +43,13 @@ class MonthView(context: Context) : View(context) {
     private val cSecondary = context.getColor(R.color.text_secondary)
     private val cHoliday = context.getColor(R.color.holiday)
     private val cAccent = context.getColor(R.color.accent)
-    private val cToday = context.getColor(R.color.today_bg)
+    private val cOnAccent = context.getColor(R.color.on_accent)
     private val cDivider = context.getColor(R.color.divider)
     private val cFocus = context.getColor(R.color.focus)
 
     private val bsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 22 * sp; typeface = Typeface.DEFAULT_BOLD }
-    private val adPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.RIGHT; textSize = 10.5f * sp; color = cSecondary }
-    private val tithiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 9.5f * sp; color = cSecondary }
+    private val adPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.RIGHT; textSize = 11 * sp; color = cSecondary }
+    private val tithiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 10.5f * sp; color = cSecondary }
     private val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 12 * sp; typeface = Typeface.DEFAULT_BOLD }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val linePaint = Paint().apply { color = cDivider; strokeWidth = 1f }
@@ -61,6 +61,7 @@ class MonthView(context: Context) : View(context) {
     private val rect = RectF()
     private val tmpRect = Rect()
     private var a11yFocused = -1
+    private var selected = -1
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
@@ -92,11 +93,24 @@ class MonthView(context: Context) : View(context) {
         sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
 
+    /** Outlines a day (index = day - 1); -1 for none. */
+    fun select(index: Int) {
+        if (selected == index) return
+        selected = index
+        invalidate()
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
         val rows = model?.rows ?: 5
         val cw = w / 7f
-        val ch = (cw * 1.08f).coerceAtLeast(56 * dp)
+        // Tall rows, but in portrait leave room for the day card. In landscape the grid is inside a
+        // ScrollView, which passes its own height as an UNSPECIFIED size: fit that if possible.
+        var ch = cw * 1.25f
+        val share = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) 1f else 0.6f
+        val available = MeasureSpec.getSize(heightMeasureSpec) * share
+        if (available > 0) ch = ch.coerceAtMost((available - headerH) / rows)
+        ch = ch.coerceAtLeast(maxOf(56 * dp, 52 * sp))
         setMeasuredDimension(w, (headerH + ch * rows).toInt())
     }
 
@@ -124,37 +138,39 @@ class MonthView(context: Context) : View(context) {
             val top = headerH + row * cellH
             val cx = left + cellW / 2
 
-            if (i == m.todayIndex) {
+            val today = i == m.todayIndex
+            if (today) {
                 rect.set(left + 3 * dp, top + 3 * dp, left + cellW - 3 * dp, top + cellH - 3 * dp)
-                fillPaint.color = cToday
+                fillPaint.color = cAccent
                 canvas.drawRoundRect(rect, 10 * dp, 10 * dp, fillPaint)
             }
-            if (i == a11yFocused) {
+            if (i == a11yFocused || (i == selected && !today)) {
                 rect.set(left + 2 * dp, top + 2 * dp, left + cellW - 2 * dp, top + cellH - 2 * dp)
                 canvas.drawRoundRect(rect, 10 * dp, 10 * dp, focusPaint)
             }
 
             val red = m.holiday[i] || m.weekend[i]
-            bsPaint.color = if (red) cHoliday else cText
-            val bsY = top + cellH * 0.52f
+            bsPaint.color = if (today) cOnAccent else if (red) cHoliday else cText
+            val bsY = top + cellH * 0.55f
             canvas.drawText(m.bsText[i], cx, bsY, bsPaint)
 
-            canvas.drawText(m.adText[i]!!, left + cellW - 5 * dp, top + 13 * sp, adPaint)
+            adPaint.color = if (today) cOnAccent else cSecondary
+            canvas.drawText(m.adText[i]!!, left + cellW - 7 * dp, top + 3 * dp + 11 * sp, adPaint)
 
             // Tithi name, squeezed horizontally if it doesn't fit.
             val tt = m.tithiText[i]!!
-            val maxW = cellW - 4 * dp
+            val maxW = cellW - 8 * dp
+            tithiPaint.color = if (today) cOnAccent else cSecondary
             tithiPaint.textScaleX = 1f
             val tw = tithiPaint.measureText(tt)
             if (tw > maxW) tithiPaint.textScaleX = maxW / tw
-            canvas.drawText(tt, cx, top + cellH - 6 * dp, tithiPaint)
+            canvas.drawText(tt, cx, top + cellH - 8 * dp, tithiPaint)
 
-            if (m.hasEvent[i] && !m.holiday[i]) {
-                fillPaint.color = cAccent
-                canvas.drawCircle(cx, bsY + 7 * dp, 2.5f * dp, fillPaint)
-            } else if (m.holiday[i]) {
-                fillPaint.color = cHoliday
-                canvas.drawCircle(cx, bsY + 7 * dp, 2.5f * dp, fillPaint)
+            if (m.hasEvent[i]) {
+                fillPaint.color = if (today) cOnAccent else if (m.holiday[i]) cHoliday else cAccent
+                // Under the number, or in the top left corner when the row is too short for that.
+                if (cellH >= 66 * dp) canvas.drawCircle(cx, bsY + 7 * dp, 2.5f * dp, fillPaint)
+                else canvas.drawCircle(left + 11 * dp, top + 11 * dp, 2.5f * dp, fillPaint)
             }
         }
         for (r in 1 until m.rows) {

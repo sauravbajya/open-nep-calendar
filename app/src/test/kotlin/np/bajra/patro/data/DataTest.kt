@@ -189,6 +189,20 @@ class DataTest {
     }
 
     @Test
+    fun nextHolidaySkipsPlainEventsAndCrossesYears() {
+        val m = Merger.merge(
+            t,
+            listOf(Layer(B, listOf(
+                year(2083, ev("a", "2083-09-10", "past", holiday = true), ev("b", "2083-09-13", "plain"), ev("c", "2083-09-15", "next", holiday = true)),
+                year(2084, ev("d", "2084-01-01", "new year", holiday = true)),
+            ))),
+        )
+        assertEquals("next", m.nextHoliday(BsDate(2083, 9, 12))!!.second.rec.nameEn)
+        assertEquals(BsDate(2084, 1, 1), m.nextHoliday(BsDate(2083, 9, 15))!!.first) // strictly after
+        assertNull(m.nextHoliday(BsDate(2084, 1, 1)))
+    }
+
+    @Test
     fun sourceOrderIsPriority() {
         val layers = listOf(
             Layer(S1, listOf(year(2083, ev("x", "2083-02-01", "from s1")))),
