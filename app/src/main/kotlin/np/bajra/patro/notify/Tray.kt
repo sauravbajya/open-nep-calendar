@@ -21,6 +21,7 @@ import np.bajra.patro.Prefs
 import np.bajra.patro.cal.CalendarTable
 import np.bajra.patro.cal.TithiCache
 import np.bajra.patro.data.Repo
+import np.bajra.patro.text.L10n
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -93,19 +94,18 @@ object Tray {
 
         val l = prefs.l10n()
         val d = table.fromEpochDay(todayEpoch)
-        val ad = LocalDate.ofEpochDay(todayEpoch)
         val wd = CalendarTable.weekday(todayEpoch)
         val tithi = merged.tithi[d.packed]?.value ?: TithiCache.get(todayEpoch)
         val events = merged.eventsOn(d)
 
-        // Lead with the calendar that matches the language; the other date goes on the second line.
-        val bs = l.bsDate(d.year, d.month, d.day)
-        val title = "${if (l.nepali) bs else l.adDate(ad)} · ${l.weekday(wd)}"
-        val text = "${if (l.nepali) l.adDateShort(ad) else bs} · ${l.tithi(tithi)}"
+        // The BS date twice: in Nepali script, then in English letters. No AD date (user's choice).
+        fun line(x: L10n) = "${x.bsDate(d.year, d.month, d.day)} · ${x.weekday(wd)} · ${x.tithi(tithi)}"
+        val title = line(L10n(true))
+        val text = line(L10n(false))
         val eventText = events.joinToString(" · ") { l.eventName(it.rec.nameNe, it.rec.nameEn) }
-        val dayDigits = l.digits(if (l.nepali) d.day else ad.dayOfMonth)
+        val dayDigits = l.digits(d.day)
 
-        val fingerprint = "$todayEpoch|$title|$text|$eventText"
+        val fingerprint = "$todayEpoch|$dayDigits|$title|$text|$eventText"
         val active = nm.activeNotifications.any { it.id == ID }
         if (active && fingerprint == prefs.notifLastContent) return
 
@@ -169,7 +169,7 @@ object Tray {
         am.setWindow(AlarmManager.RTC, at, 15 * 60 * 1000L, pi)
     }
 
-    /** White-on-transparent status bar icon showing the day number (BS in Nepali, AD in English). */
+    /** White-on-transparent status bar icon showing the BS day number. */
     fun dayIcon(ctx: Context, digits: String): Bitmap {
         val px = (24 * ctx.resources.displayMetrics.density).toInt().coerceAtLeast(24)
         val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
