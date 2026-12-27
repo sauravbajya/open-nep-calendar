@@ -92,19 +92,27 @@ object Tray {
         val table = merged.table
         if (!table.isSupported(todayEpoch)) { nm.cancel(ID); prefs.notifLastContent = null; return }
 
-        val l = prefs.l10n()
         val d = table.fromEpochDay(todayEpoch)
         val wd = CalendarTable.weekday(todayEpoch)
         val tithi = merged.tithi[d.packed]?.value ?: TithiCache.get(todayEpoch)
         val events = merged.eventsOn(d)
 
-        // The BS date twice: in Nepali script, then in English letters. No AD date (user's choice).
-        fun line(x: L10n) = "${x.bsDate(d.year, d.month, d.day)} · ${x.weekday(wd)} · ${x.tithi(tithi)}"
-        val ne = L10n(true)
-        val title = line(ne)
-        val text = line(L10n(false))
+        // BS date only (user's choice), in the script(s) picked in Settings.
+        fun date(x: L10n) = "${x.bsDate(d.year, d.month, d.day)} · ${x.weekday(wd)}"
+        val title: String
+        val text: String
+        val l: L10n // for events
+        if (prefs.trayLanguage == Prefs.TRAY_BOTH) {
+            l = prefs.l10n()
+            title = "${date(Prefs.NE)} · ${Prefs.NE.tithi(tithi)}"
+            text = "${date(Prefs.EN)} · ${Prefs.EN.tithi(tithi)}"
+        } else {
+            l = if (prefs.trayLanguage == Prefs.TRAY_NEPALI) Prefs.NE else Prefs.EN
+            title = date(l)
+            text = "${l.tithi(tithi)}, ${l.paksha(tithi)}"
+        }
         val eventText = events.joinToString(" · ") { l.eventName(it.rec.nameNe, it.rec.nameEn) }
-        val dayDigits = ne.digits(d.day) // always Nepali digits
+        val dayDigits = Prefs.NE.digits(d.day) // always Nepali digits
 
         val fingerprint = "$todayEpoch|$dayDigits|$title|$text|$eventText"
         val active = nm.activeNotifications.any { it.id == ID }

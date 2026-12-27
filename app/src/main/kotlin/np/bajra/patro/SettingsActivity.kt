@@ -112,6 +112,20 @@ class SettingsActivity : Activity() {
                 build()
             }
         })
+        if (prefs.notificationEnabled) {
+            box.addView(Ui.text(this, l.s("सूचनाको भाषा", "Notification language"), 14f).apply { setPadding(0, Ui.dp(this@SettingsActivity, 8f), 0, 0) })
+            val group = RadioGroup(this)
+            val labels = arrayOf(l.s("दुवै (नेपाली र English)", "Both (नेपाली and English)"), "नेपाली", "English")
+            for ((value, label) in labels.withIndex()) { // index = Prefs.TRAY_ value
+                val rb = RadioButton(this).apply { id = View.generateViewId(); text = label; isChecked = prefs.trayLanguage == value }
+                rb.setOnClickListener {
+                    prefs.trayLanguage = value
+                    Tray.refreshAsync(this, Tray.Reason.SETTINGS)
+                }
+                group.addView(rb)
+            }
+            box.addView(group)
+        }
         if (prefs.notificationEnabled && !Tray.canPost(this)) {
             note(l.s("एन्ड्रोइडले यो एपका सूचना रोकेको छ।", "Android is blocking this app's notifications."))
             button(l.s("सूचना अनुमति खोल्नुहोस्", "Open notification settings")) { openNotificationSettings() }

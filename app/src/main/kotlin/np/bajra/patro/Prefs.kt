@@ -20,6 +20,11 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean("notif", true)
         set(v) = sp.edit().putBoolean("notif", v).apply()
 
+    /** Notification text language: one of the TRAY_ constants. Independent of the app language. */
+    var trayLanguage: Int
+        get() = sp.getInt("tray_lang", TRAY_BOTH)
+        set(v) = sp.edit().putInt("tray_lang", v).apply()
+
     var askedNotificationPermission: Boolean
         get() = sp.getBoolean("notif_asked", false)
         set(v) = sp.edit().putBoolean("notif_asked", v).apply()
@@ -43,8 +48,11 @@ class Prefs private constructor(private val sp: SharedPreferences) {
     fun l10n() = if (nepali) NE else EN
 
     companion object {
-        private val NE = L10n(true)
-        private val EN = L10n(false)
+        const val TRAY_BOTH = 0
+        const val TRAY_NEPALI = 1
+        const val TRAY_ENGLISH = 2
+        val NE = L10n(true)
+        val EN = L10n(false)
         @Volatile private var instance: Prefs? = null
         fun get(ctx: Context): Prefs = instance ?: synchronized(this) {
             instance ?: Prefs(ctx.applicationContext.getSharedPreferences("prefs", Context.MODE_PRIVATE)).also { instance = it }
