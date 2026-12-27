@@ -39,7 +39,7 @@ projections with no agreement (C and D disagree), so they are not included.
 
 ## 2. Holidays and festivals, BS 2083
 
-File: `data/2083.json`.
+File: `data/assets/years/2083.json`.
 
 Primary: **Nepal Rajpatra, Part 5, Vol 75 No 67, 2082-11-18**, "MoHA notice on public, festival
 and substitute holidays for 2083", from moha.gov.np/page/government-and-public-holidays-in-2083

@@ -2,6 +2,7 @@ package np.bajra.patro.ui
 
 import android.content.Context
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -43,6 +44,15 @@ object Ui {
     fun vertical(ctx: Context, padDp: Float = 0f) = LinearLayout(ctx).apply {
         orientation = LinearLayout.VERTICAL
         val p = dp(ctx, padDp); setPadding(p, p, p, p)
+    }
+
+    /** A rounded panel that groups related content. */
+    fun card(ctx: Context) = vertical(ctx, 16f).apply { background = rounded(ctx, 16f, R.color.surface, R.color.divider) }
+
+    fun rounded(ctx: Context, radiusDp: Float, fill: Int, stroke: Int? = null) = GradientDrawable().apply {
+        setColor(ctx.getColor(fill))
+        cornerRadius = dp(ctx, radiusDp).toFloat()
+        if (stroke != null) setStroke(dp(ctx, 1f), ctx.getColor(stroke))
     }
 
     fun horizontal(ctx: Context) = LinearLayout(ctx).apply {

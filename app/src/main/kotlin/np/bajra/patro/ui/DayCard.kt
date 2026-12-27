@@ -1,7 +1,6 @@
 package np.bajra.patro.ui
 
 import android.app.Activity
-import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.LinearLayout
 import np.bajra.patro.Prefs
@@ -15,12 +14,7 @@ import java.time.LocalDate
 /** The card under the month grid: full details of the selected day (today by default). */
 object DayCard {
 
-    fun create(a: Activity): LinearLayout = Ui.vertical(a, 16f).apply {
-        background = GradientDrawable().apply {
-            setColor(a.getColor(R.color.surface))
-            cornerRadius = Ui.dp(a, 16f).toFloat()
-            setStroke(Ui.dp(a, 1f), a.getColor(R.color.divider))
-        }
+    fun create(a: Activity): LinearLayout = Ui.card(a).apply {
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
 

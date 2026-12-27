@@ -31,6 +31,7 @@ class MainActivity : Activity(), MonthView.Listener {
     private var month = 0
     private var todayEpoch = 0L
     private var weekendMask = 0
+    private var firstFrameDone = false
 
     /** The day shown in the card. */
     private var selectedEpoch = 0L
@@ -68,7 +69,12 @@ class MainActivity : Activity(), MonthView.Listener {
         render()
 
         Repo.addListener(dataListener)
-        Repo.load(this) { render() }
+        Repo.load(this)
+        // The first frame is the grid and the day card; events and the list below follow right after.
+        window.decorView.post {
+            firstFrameDone = true
+            Repo.load(this) { if (!isDestroyed) render() }
+        }
     }
 
     override fun onStart() {
@@ -178,7 +184,7 @@ class MainActivity : Activity(), MonthView.Listener {
         nextBtn.alpha = if (nextBtn.isEnabled) 1f else 0.3f
 
         renderDay()
-        renderEvents(model)
+        if (firstFrameDone) renderEvents(model)
     }
 
     /** The selected day: outline in the grid (if visible) and the card below it. */
@@ -230,20 +236,19 @@ class MainActivity : Activity(), MonthView.Listener {
         if (!any) eventList.addView(Ui.text(this, l.noEvents, 14f, R.color.text_secondary))
     }
 
-    private fun changeMonth(delta: Int) {
-        val table = Repo.merged.table
-        var y = year
-        var m = month + delta
-        if (m < 1) { m = 12; y-- } else if (m > 12) { m = 1; y++ }
-        if (!table.isSupportedYear(y)) return
-        val w = monthView.width.toFloat().coerceAtLeast(1f)
-        monthView.animate().translationX(if (delta > 0) -w / 4 else w / 4).alpha(0f).setDuration(90).withEndAction {
-            year = y; month = m
-            selectedEpoch = todayEpoch
-            render()
-            monthView.translationX = if (delta > 0) w / 4 else -w / 4
-            monthView.animate().translationX(0f).alpha(1f).setDuration(120).start()
-        }.start()
+    private fun changeMonth(delta: Int) = monthView.slideTo(delta)
+
+    override fun neighbour(delta: Int): MonthModel? {
+        val i = year * 12 + (month - 1) + delta
+        if (!Repo.merged.table.isSupportedYear(i / 12)) return null
+        return MonthModel(i / 12, i % 12 + 1, Repo.merged, l, todayEpoch) { prefs.isWeekend(it) }
+    }
+
+    override fun onMonthSettled(delta: Int) {
+        val i = year * 12 + (month - 1) + delta
+        year = i / 12; month = i % 12 + 1
+        selectedEpoch = todayEpoch
+        render()
     }
 
     private fun goToday() {
@@ -287,6 +292,4 @@ class MainActivity : Activity(), MonthView.Listener {
         renderDay()
         scroll.smoothScrollTo(0, 0)
     }
-
-    override fun onSwipe(forward: Boolean) = changeMonth(if (forward) 1 else -1)
 }

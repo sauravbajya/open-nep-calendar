@@ -1,5 +1,8 @@
 package np.bajra.patro.ui
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -9,11 +12,14 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityNodeProvider
+import android.view.animation.DecelerateInterpolator
 import np.bajra.patro.R
 import np.bajra.patro.text.L10n
 import kotlin.math.abs
@@ -28,7 +34,10 @@ class MonthView(context: Context) : View(context) {
 
     interface Listener {
         fun onDayTapped(epochDay: Long)
-        fun onSwipe(forward: Boolean)
+        /** The month before (-1) or after (+1) the current one, or null at the end of the range. */
+        fun neighbour(delta: Int): MonthModel?
+        /** The neighbouring month has slid fully into view and should become the current one. */
+        fun onMonthSettled(delta: Int)
     }
 
     var listener: Listener? = null
@@ -70,12 +79,6 @@ class MonthView(context: Context) : View(context) {
             if (i >= 0) { playSoundEffect(android.view.SoundEffectConstants.CLICK); tap(i) }
             return i >= 0
         }
-        override fun onFling(e1: MotionEvent?, e2: MotionEvent, vx: Float, vy: Float): Boolean {
-            if (e1 == null) return false
-            val dx = e2.x - e1.x
-            if (abs(dx) > 48 * dp && abs(vx) > abs(vy) * 1.2f) { listener?.onSwipe(dx < 0); return true }
-            return false
-        }
     })
 
     init {
@@ -85,6 +88,8 @@ class MonthView(context: Context) : View(context) {
 
     fun setModel(m: MonthModel, l: L10n, weekend: (Int) -> Boolean) {
         model = m
+        settle?.cancel()
+        dragging = false; dragX = 0f; neighbour = null; neighbourDelta = 0
         weekdayLabels = Array(7) { l.weekdayShort(it) }
         weekendCols = BooleanArray(7) { weekend(it) }
         a11yFocused = -1
@@ -130,11 +135,23 @@ class MonthView(context: Context) : View(context) {
         }
         canvas.drawLine(0f, headerH, width.toFloat(), headerH, linePaint)
 
+        for (r in 1 until m.rows) {
+            val y = headerH + r * cellH
+            canvas.drawLine(0f, y, width.toFloat(), y, linePaint)
+        }
+        drawDays(canvas, m, dragX, current = true)
+        val side = neighbour
+        if (side != null && dragX != 0f) drawDays(canvas, side, dragX + if (dragX < 0) width else -width, current = false)
+    }
+
+    /** Draws one month's days shifted by [dx]; a neighbouring month is fitted to the current height. */
+    private fun drawDays(canvas: Canvas, m: MonthModel, dx: Float, current: Boolean) {
+        val cellH = (height - headerH) / m.rows
         for (i in 0 until m.days) {
             val pos = m.offset + i
             val col = pos % 7
             val row = pos / 7
-            val left = col * cellW
+            val left = dx + col * cellW
             val top = headerH + row * cellH
             val cx = left + cellW / 2
 
@@ -144,7 +161,7 @@ class MonthView(context: Context) : View(context) {
                 fillPaint.color = cAccent
                 canvas.drawRoundRect(rect, 10 * dp, 10 * dp, fillPaint)
             }
-            if (i == a11yFocused || (i == selected && !today)) {
+            if (current && (i == a11yFocused || (i == selected && !today))) {
                 rect.set(left + 2 * dp, top + 2 * dp, left + cellW - 2 * dp, top + cellH - 2 * dp)
                 canvas.drawRoundRect(rect, 10 * dp, 10 * dp, focusPaint)
             }
@@ -173,10 +190,6 @@ class MonthView(context: Context) : View(context) {
                 else canvas.drawCircle(left + 11 * dp, top + 11 * dp, 2.5f * dp, fillPaint)
             }
         }
-        for (r in 1 until m.rows) {
-            val y = headerH + r * cellH
-            canvas.drawLine(0f, y, width.toFloat(), y, linePaint)
-        }
     }
 
     private fun dayIndexAt(x: Float, y: Float): Int {
@@ -194,7 +207,103 @@ class MonthView(context: Context) : View(context) {
         sendVirtualEvent(i, AccessibilityEvent.TYPE_VIEW_CLICKED)
     }
 
-    override fun onTouchEvent(event: MotionEvent): Boolean = gestures.onTouchEvent(event) || super.onTouchEvent(event)
+    // ---------------------------------------------------------------- swiping between months
+
+    private val slop = ViewConfiguration.get(context).scaledTouchSlop
+    private var velocity: VelocityTracker? = null
+    private var downX = 0f
+    private var downY = 0f
+    private var dragging = false
+    private var dragX = 0f
+    private var neighbour: MonthModel? = null
+    private var neighbourDelta = 0
+    private var settle: ValueAnimator? = null
+
+    /** Loads the month on the side being revealed (once per direction). */
+    private fun reveal(delta: Int) {
+        if (neighbourDelta == delta) return
+        neighbourDelta = delta
+        neighbour = listener?.neighbour(delta)
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            settle?.end() // finish a running slide first, so quick swipes and taps are not lost
+            downX = event.x; downY = event.y
+            velocity?.recycle()
+            velocity = VelocityTracker.obtain()
+        }
+        velocity?.addMovement(event)
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.x - downX
+                if (!dragging && abs(dx) > slop && abs(dx) > abs(event.y - downY)) {
+                    dragging = true
+                    parent.requestDisallowInterceptTouchEvent(true)
+                    downX += if (dx > 0) slop else -slop // start from zero, without a jump
+                    val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                    gestures.onTouchEvent(cancel) // no longer a tap
+                    cancel.recycle()
+                }
+                if (dragging) {
+                    val x = (event.x - downX).coerceIn(-width.toFloat(), width.toFloat())
+                    if (x != 0f) reveal(if (x < 0) 1 else -1)
+                    dragX = if (neighbour == null) x * 0.25f else x // resist at the end of the range
+                    invalidate()
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val v = velocity
+                velocity = null
+                v?.computeCurrentVelocity(1000)
+                val vx = v?.xVelocity ?: 0f
+                v?.recycle()
+                if (dragging) {
+                    dragging = false
+                    val flung = abs(vx) > 400 * dp
+                    val go = event.actionMasked == MotionEvent.ACTION_UP && neighbour != null &&
+                        (if (flung) (vx < 0) == (dragX < 0) else abs(dragX) > width / 3f)
+                    slide(if (go) neighbourDelta else 0)
+                    return true
+                }
+            }
+        }
+        return gestures.onTouchEvent(event) || super.onTouchEvent(event)
+    }
+
+    /** Slides to the next (+1) or previous (-1) month, e.g. from the arrow buttons. */
+    fun slideTo(delta: Int) {
+        settle?.end()
+        reveal(delta)
+        if (neighbour != null) slide(delta)
+    }
+
+    private fun slide(delta: Int) {
+        val target = -delta * width.toFloat()
+        val left = abs(target - dragX) / width.coerceAtLeast(1)
+        var cancelled = false
+        settle = ValueAnimator.ofFloat(dragX, target).apply {
+            duration = (90 + 160 * left).toLong()
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { dragX = it.animatedValue as Float; invalidate() }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) { cancelled = true }
+                override fun onAnimationEnd(animation: Animator) {
+                    settle = null
+                    if (cancelled) return
+                    if (delta != 0) listener?.onMonthSettled(delta) // sets the new model, which resets the drag
+                    else { dragX = 0f; neighbour = null; neighbourDelta = 0; invalidate() }
+                }
+            })
+            start()
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        settle?.cancel()
+        super.onDetachedFromWindow()
+    }
 
     // ---------------------------------------------------------------- accessibility
 

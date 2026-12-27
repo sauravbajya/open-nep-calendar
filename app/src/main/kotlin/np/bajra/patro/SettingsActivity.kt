@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.drawable.StateListDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -19,6 +21,7 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Toast
+import android.widget.ToggleButton
 import np.bajra.patro.data.RefreshJob
 import np.bajra.patro.data.Repo
 import np.bajra.patro.data.SourceMeta
@@ -32,14 +35,15 @@ import java.time.ZoneId
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var l: L10n
+    private lateinit var page: LinearLayout
     private lateinit var box: LinearLayout
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs.get(this)
         val scroll = ScrollView(this)
-        box = Ui.vertical(this, 16f)
-        scroll.addView(box)
+        page = Ui.vertical(this, 16f)
+        scroll.addView(page)
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
@@ -58,23 +62,28 @@ class SettingsActivity : Activity() {
         if (!Repo.loaded) Repo.load(this) { if (!isDestroyed) build() }
     }
 
+    /** Starts a titled card; [box] is where the following items go. */
     private fun section(title: String) {
-        box.addView(Ui.text(this, title, 14f, R.color.accent, bold = true).apply { setPadding(0, Ui.dp(this@SettingsActivity, 20f), 0, Ui.dp(this@SettingsActivity, 6f)) })
+        page.addView(Ui.text(this, title, 14f, R.color.accent, bold = true).apply {
+            setPadding(Ui.dp(this@SettingsActivity, 4f), Ui.dp(this@SettingsActivity, 16f), 0, Ui.dp(this@SettingsActivity, 6f))
+        })
+        box = Ui.card(this).apply { val p = Ui.dp(this@SettingsActivity, 12f); setPadding(p, p, p, p) }
+        page.addView(box, Ui.lp())
     }
 
     private fun note(text: String) = box.addView(Ui.text(this, text, 13f, R.color.text_secondary))
 
     fun build() {
         l = prefs.l10n()
-        box.removeAllViews()
-        box.addView(Ui.text(this, l.settings, 22f, bold = true))
+        page.removeAllViews()
+        page.addView(Ui.text(this, l.settings, 22f, bold = true))
 
         // Language
         section(if (l.nepali) "भाषा / Language" else "Language / भाषा")
-        val lang = RadioGroup(this)
+        val lang = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
         val ne = RadioButton(this).apply { id = View.generateViewId(); text = "नेपाली" }
         val en = RadioButton(this).apply { id = View.generateViewId(); text = "English" }
-        lang.addView(ne); lang.addView(en)
+        for (rb in arrayOf(ne, en)) lang.addView(rb, RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1f))
         lang.check(if (prefs.nepali) ne.id else en.id)
         lang.setOnCheckedChangeListener { _, id ->
             prefs.nepali = id == ne.id
@@ -85,13 +94,32 @@ class SettingsActivity : Activity() {
 
         // Weekend
         section(if (l.nepali) "सप्ताहान्त (बिदाका दिन)" else "Weekend days")
+        val days = Ui.horizontal(this)
         for (w in 0..6) {
-            val cb = CheckBox(this).apply { text = l.weekday(w); isChecked = prefs.isWeekend(w) }
-            cb.setOnCheckedChangeListener { _, on ->
+            val chip = ToggleButton(this).apply {
+                textOn = l.weekdayShort(w); textOff = l.weekdayShort(w)
+                contentDescription = l.weekday(w)
+                isChecked = prefs.isWeekend(w) // also applies the text
+                isAllCaps = false
+                textSize = 13f
+                minWidth = 0; minimumWidth = 0
+                setPadding(0, 0, 0, 0)
+                stateListAnimator = null
+                background = StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_checked), Ui.rounded(this@SettingsActivity, 10f, R.color.accent))
+                    addState(intArrayOf(), Ui.rounded(this@SettingsActivity, 10f, R.color.surface, R.color.divider))
+                }
+                setTextColor(ColorStateList(
+                    arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+                    intArrayOf(getColor(R.color.on_accent), getColor(R.color.text)),
+                ))
+            }
+            chip.setOnCheckedChangeListener { _, on ->
                 prefs.weekendMask = if (on) prefs.weekendMask or (1 shl w) else prefs.weekendMask and (1 shl w).inv()
             }
-            box.addView(cb)
+            days.addView(chip, Ui.lp(0, Ui.dp(this, 48f), 1f).apply { if (w > 0) marginStart = Ui.dp(this@SettingsActivity, 4f) })
         }
+        box.addView(days)
 
         buildMore()
     }
@@ -114,15 +142,15 @@ class SettingsActivity : Activity() {
         })
         if (prefs.notificationEnabled) {
             box.addView(Ui.text(this, l.s("सूचनाको भाषा", "Notification language"), 14f).apply { setPadding(0, Ui.dp(this@SettingsActivity, 8f), 0, 0) })
-            val group = RadioGroup(this)
-            val labels = arrayOf(l.s("दुवै (नेपाली र English)", "Both (नेपाली and English)"), "नेपाली", "English")
+            val group = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+            val labels = arrayOf(l.s("दुवै", "Both"), "नेपाली", "English")
             for ((value, label) in labels.withIndex()) { // index = Prefs.TRAY_ value
                 val rb = RadioButton(this).apply { id = View.generateViewId(); text = label; isChecked = prefs.trayLanguage == value }
                 rb.setOnClickListener {
                     prefs.trayLanguage = value
                     Tray.refreshAsync(this, Tray.Reason.SETTINGS)
                 }
-                group.addView(rb)
+                group.addView(rb, RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1f))
             }
             box.addView(group)
         }
