@@ -1,2 +1,1 @@
-# No reflection is used; default optimize rules are sufficient.
--assumenosideeffects class android.util.Log { *; }
+# No reflection is used; the default optimize rules are sufficient.

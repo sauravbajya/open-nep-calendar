@@ -48,21 +48,28 @@ object DataFormat {
     private val ID_RE = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
     private val STATUSES = setOf("official", "provisional", "unofficial")
 
+    /**
+     * [anyDay] accepts any day up to 32 without checking the month's length. Used for the user's own
+     * edits: a date may exist only because a source changed the month lengths, and losing that source
+     * must not make the edits file invalid. The merger skips dates that don't exist.
+     */
     @Throws(DataException::class)
-    fun parse(text: String, table: CalendarTable): List<YearData> {
+    fun parse(text: String, table: CalendarTable, anyDay: Boolean = false): List<YearData> {
         if (text.length > MAX_BYTES) throw DataException("File is too large (limit 1 MB)")
         val root = try {
             JSONTokener(text).nextValue()
         } catch (e: JSONException) {
             throw DataException("Not valid JSON: ${e.message}")
+        } catch (e: StackOverflowError) {
+            throw DataException("Not valid JSON: nested too deeply")
         }
         val years = when (root) {
-            is JSONObject -> listOf(parseYear(root, table))
+            is JSONObject -> listOf(parseYear(root, table, anyDay))
             is JSONArray -> {
                 if (root.length() == 0) throw DataException("Empty list")
                 (0 until root.length()).map {
                     val o = root.opt(it) as? JSONObject ?: throw DataException("Item ${it + 1} is not an object")
-                    try { parseYear(o, table) } catch (e: DataException) { throw DataException("Item ${it + 1}: ${e.message}") }
+                    try { parseYear(o, table, anyDay) } catch (e: DataException) { throw DataException("Item ${it + 1}: ${e.message}") }
                 }
             }
             else -> throw DataException("Expected a JSON object")
@@ -72,7 +79,7 @@ object DataFormat {
         return years
     }
 
-    private fun parseYear(o: JSONObject, table: CalendarTable): YearData {
+    private fun parseYear(o: JSONObject, table: CalendarTable, anyDay: Boolean): YearData {
         val sv = o.opt("schemaVersion")
         if (sv !is Int) throw DataException("Missing or invalid schemaVersion")
         if (sv != SCHEMA_VERSION) throw DataException("Unsupported schemaVersion $sv (this app reads $SCHEMA_VERSION)")
@@ -97,7 +104,7 @@ object DataFormat {
                 if (total !in 365..366) throw DataException("monthDays add up to $total days; a BS year has 365 or 366")
             }
         }
-        fun daysIn(m: Int) = monthDays?.get(m - 1) ?: table.daysInMonth(year, m)
+        fun daysIn(m: Int) = if (anyDay) 32 else monthDays?.get(m - 1) ?: table.daysInMonth(year, m)
         fun checkDate(s: String?, what: String): BsDate {
             val d = s?.let { BsDate.parse(it) } ?: throw DataException("$what: invalid date \"$s\" (expected yyyy-mm-dd)")
             if (d.year != year) throw DataException("$what: date $s is not in year $year")
@@ -181,10 +188,4 @@ object DataFormat {
 
     fun toJsonArrayText(years: List<YearData>): String =
         JSONArray().also { a -> years.sortedBy { it.year }.forEach { a.put(toJson(it)) } }.toString(2)
-
-    fun toJsonText(years: List<YearData>): String {
-        val sorted = years.sortedBy { it.year }
-        return if (sorted.size == 1) toJson(sorted[0]).toString(2)
-        else JSONArray().also { a -> sorted.forEach { a.put(toJson(it)) } }.toString(2)
-    }
 }

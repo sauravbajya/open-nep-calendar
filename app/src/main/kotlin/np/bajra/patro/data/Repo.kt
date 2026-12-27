@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.util.AtomicFile
+import android.widget.Toast
+import np.bajra.patro.Prefs
 import np.bajra.patro.cal.BsDate
 import np.bajra.patro.cal.BuiltInCalendar
 import org.json.JSONArray
@@ -26,6 +28,9 @@ class SourceMeta(
     var error: String? = null,
     var years: List<Int> = emptyList(),
 ) {
+    /** Published lists are read by the UI thread, so changes are made on a copy. */
+    fun copy() = SourceMeta(id, name, url, enabled, etag, lastModified, checkedAt, updatedAt, error, years)
+
     fun toJson() = JSONObject().apply {
         put("id", id); put("name", name); url?.let { put("url", it) }; put("enabled", enabled)
         etag?.let { put("etag", it) }; lastModified?.let { put("lastModified", it) }
@@ -57,9 +62,6 @@ object Repo {
     @Volatile var merged: Merged = Merged.empty(BuiltInCalendar.table); private set
     @Volatile var loaded = false; private set
     @Volatile var sources: List<SourceMeta> = emptyList(); private set
-
-    /** Called on the io thread after every successful reload (used to refresh the notification). */
-    @Volatile var onDataChanged: ((Context) -> Unit)? = null
 
     // io-thread state
     private var builtIn: List<YearData>? = null
@@ -121,11 +123,14 @@ object Repo {
         if (!userLoaded) {
             readText(userFile(ctx))?.let { t ->
                 try {
-                    for (y in DataFormat.parse(t, base)) {
+                    for (y in DataFormat.parse(t, base, anyDay = true)) {
                         userEvents[y.year] = y.events.toMutableList()
                         if (y.tithi.isNotEmpty()) userTithi[y.year] = HashMap(y.tithi)
                     }
-                } catch (e: DataException) { /* keep empty; file is only written by us */ }
+                } catch (e: DataException) {
+                    // Should not happen (only this app writes it), but never let the next edit destroy it.
+                    try { userFile(ctx).baseFile.copyTo(File(ctx.filesDir, "user.json.bad"), overwrite = true) } catch (e2: Exception) { }
+                }
             }
             userLoaded = true
         }
@@ -145,8 +150,10 @@ object Repo {
         layers += Layer(SourceRef(SourceRef.Kind.BUILT_IN, "builtin", "builtin"), builtIn!!)
         merged = Merger.merge(base, layers)
         loaded = true
-        if (notify) main.post { for (l in listeners) l.run() }
-        onDataChanged?.invoke(ctx)
+        if (notify) {
+            main.post { for (l in listeners) l.run() }
+            np.bajra.patro.notify.Tray.refreshAsync(ctx, np.bajra.patro.notify.Tray.Reason.DATA)
+        }
     }
 
     private fun userYears(): List<YearData> {
@@ -194,6 +201,11 @@ object Repo {
         if (value == null) map.remove(d.packed) else map[d.packed] = value
     }
 
+    /** Drops the user's version of an event, so the lower layers show through again. */
+    fun revert(ctx: Context, year: Int, id: String) = edit(ctx) {
+        userEvents[year]?.removeAll { it.id == id }
+    }
+
     /** Replaces all user edits with imported data (validated by caller). */
     fun replaceUserData(ctx: Context, years: List<YearData>) = edit(ctx) {
         userEvents.clear(); userTithi.clear()
@@ -207,25 +219,45 @@ object Repo {
         val app = ctx.applicationContext
         io.execute {
             if (!loaded) reloadNow(app, false)
-            block()
-            saveUser(app)
+            try {
+                block()
+                saveUser(app)
+            } catch (e: Exception) {
+                // Could not save (e.g. storage full): go back to what is on disk and say so.
+                userEvents.clear(); userTithi.clear(); userLoaded = false
+                main.post { Toast.makeText(app, Prefs.get(app).l10n().notSaved, Toast.LENGTH_LONG).show() }
+            }
             reloadNow(app, notify = true)
         }
     }
 
     // ---------------------------------------------------------------- source metadata (io thread only)
 
-    fun saveSourcesIndex(ctx: Context, list: List<SourceMeta>) {
+    private fun saveSourcesIndex(ctx: Context, list: List<SourceMeta>) {
         writeText(indexFile(ctx), JSONArray().also { a -> list.forEach { a.put(it.toJson()) } }.toString())
         sources = list
     }
 
-    fun runIo(ctx: Context, block: () -> Unit) {
+    /** Edits the source list on the io thread, saves it and re-merges. [done] gets the failure, if any. */
+    fun changeSourcesAsync(ctx: Context, block: (MutableList<SourceMeta>) -> Unit, done: (Exception?) -> Unit) {
         val app = ctx.applicationContext
         io.execute {
-            if (!loaded) reloadNow(app, false)
-            block()
-            reloadNow(app, notify = true)
+            val error = try {
+                if (!loaded) reloadNow(app, false)
+                val list = sources.toMutableList()
+                block(list)
+                saveSourcesIndex(app, list)
+                reloadNow(app, notify = true)
+                null
+            } catch (e: Exception) { e }
+            done(error)
         }
+    }
+
+    /** Blocking version, for callers already on another background thread. */
+    fun changeSources(ctx: Context, block: (MutableList<SourceMeta>) -> Unit) {
+        val result = java.util.concurrent.SynchronousQueue<Array<Exception?>>()
+        changeSourcesAsync(ctx, block) { result.put(arrayOf(it)) }
+        result.take()[0]?.let { throw it }
     }
 }

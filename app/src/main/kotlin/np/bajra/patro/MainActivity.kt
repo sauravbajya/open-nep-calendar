@@ -28,6 +28,7 @@ class MainActivity : Activity(), MonthView.Listener {
     private var year = 0
     private var month = 0
     private var todayEpoch = 0L
+    private var weekendMask = 0
 
     private lateinit var title: TextView
     private lateinit var subtitle: TextView
@@ -44,6 +45,7 @@ class MainActivity : Activity(), MonthView.Listener {
         prefs = Prefs.get(this)
         l = prefs.l10n()
         todayEpoch = LocalDate.now().toEpochDay()
+        weekendMask = prefs.weekendMask
 
         val table = Repo.merged.table
         if (savedInstanceState != null) {
@@ -58,7 +60,12 @@ class MainActivity : Activity(), MonthView.Listener {
 
         Repo.addListener(dataListener)
         Repo.load(this) { render() }
-        // Startup work that is not needed for the first frame.
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Every time the app comes to the foreground (not only on creation), so a swiped-away
+        // notification returns. Posted so it never delays the first frame.
         window.decorView.post { App.onAppOpen(this) }
     }
 
@@ -71,8 +78,8 @@ class MainActivity : Activity(), MonthView.Listener {
         super.onResume()
         val newL = prefs.l10n()
         val now = LocalDate.now().toEpochDay()
-        if (newL !== l || now != todayEpoch) {
-            l = newL; todayEpoch = now
+        if (newL !== l || now != todayEpoch || prefs.weekendMask != weekendMask) {
+            l = newL; todayEpoch = now; weekendMask = prefs.weekendMask
             refreshStaticLabels()
             render()
         }
@@ -214,6 +221,10 @@ class MainActivity : Activity(), MonthView.Listener {
             true
         }
         pm.show()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        if (requestCode == App.REQ_NOTIF) np.bajra.patro.notify.Tray.refreshAsync(this, np.bajra.patro.notify.Tray.Reason.APP_OPEN)
     }
 
     override fun onDayTapped(epochDay: Long) = DayDetails.show(this, epochDay)

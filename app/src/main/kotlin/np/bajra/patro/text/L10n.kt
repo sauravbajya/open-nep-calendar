@@ -34,7 +34,7 @@ class L10n(val nepali: Boolean) {
     fun note(ne: String?, en: String?) = if (nepali) ne ?: en else en ?: ne
 
     // UI strings: (Nepali, English)
-    private fun s(ne: String, en: String) = if (nepali) ne else en
+    fun s(ne: String, en: String) = if (nepali) ne else en
 
     val today get() = s("आज", "Today")
     val goTo get() = s("मिति खोज्नुहोस्", "Go to date")
@@ -70,6 +70,10 @@ class L10n(val nepali: Boolean) {
     val isHoliday get() = s("सार्वजनिक बिदा", "Public holiday")
     val hiddenItems get() = s("लुकाइएका", "Hidden")
     val unhide get() = s("देखाउनुहोस्", "Show again")
+    val notSaved get() = s("सेभ गर्न सकिएन", "Could not save")
+    val revert get() = s("मूल रूपमा फर्काउनुहोस्", "Restore original")
+    val date get() = s("मिति (वि.सं. वर्ष-महिना-गते)", "BS date (year-month-day)")
+    val badDate get() = s("मिति मिलेन", "This date does not exist")
     val nameRequired get() = s("नाम आवश्यक छ", "A name is required")
 
     companion object {

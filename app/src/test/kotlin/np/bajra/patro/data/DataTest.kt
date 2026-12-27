@@ -78,6 +78,20 @@ class DataTest {
         )
     }
 
+    /** User edits on a day that only a source's month lengths allow must survive without that source. */
+    @Test
+    fun userEditsSurviveMonthLengthChange() {
+        val json = """[{"schemaVersion":1,"year":2083,"events":[{"id":"user-1","date":"2083-09-31","nameEn":"x"},{"id":"user-2","date":"2083-09-01","nameEn":"y"}]}]"""
+        bad(json, "does not exist")
+        val y = DataFormat.parse(json, t, anyDay = true)
+        assertEquals(2, y.single().events.size)
+        val m = Merger.merge(t, listOf(Layer(U, y)))
+        assertEquals(1, m.events.size) // the impossible date is skipped, not shown
+    }
+
+    @Test
+    fun deeplyNestedJsonIsRejected() = bad("[".repeat(500_000), "JSON")
+
     @Test
     fun roundTripJson() {
         val y = DataFormat.parse(File(builtInDir(), "2083.json").readText(), t).single()

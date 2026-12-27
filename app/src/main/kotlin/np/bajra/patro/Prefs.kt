@@ -38,10 +38,6 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getString("notif_last", null)
         set(v) = sp.edit().putString("notif_last", v).apply()
 
-    var dataVersion: Int
-        get() = sp.getInt("data_version", 0)
-        set(v) = sp.edit().putInt("data_version", v).apply()
-
     fun isWeekend(weekday: Int) = (weekendMask shr weekday) and 1 == 1
 
     fun l10n() = if (nepali) NE else EN

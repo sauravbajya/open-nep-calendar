@@ -1,15 +1,33 @@
 package np.bajra.patro
 
+import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
 import android.view.WindowInsets
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.Toast
+import np.bajra.patro.data.RefreshJob
+import np.bajra.patro.data.Repo
+import np.bajra.patro.data.SourceMeta
+import np.bajra.patro.data.SourceOps
+import np.bajra.patro.notify.Tray
 import np.bajra.patro.text.L10n
 import np.bajra.patro.ui.Ui
+import java.time.Instant
+import java.time.ZoneId
 
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
@@ -37,6 +55,7 @@ class SettingsActivity : Activity() {
     override fun onResume() {
         super.onResume()
         build()
+        if (!Repo.loaded) Repo.load(this) { if (!isDestroyed) build() }
     }
 
     private fun section(title: String) {
@@ -53,12 +72,12 @@ class SettingsActivity : Activity() {
         // Language
         section(if (l.nepali) "भाषा / Language" else "Language / भाषा")
         val lang = RadioGroup(this)
-        val ne = RadioButton(this).apply { id = 1; text = "नेपाली" }
-        val en = RadioButton(this).apply { id = 2; text = "English" }
+        val ne = RadioButton(this).apply { id = View.generateViewId(); text = "नेपाली" }
+        val en = RadioButton(this).apply { id = View.generateViewId(); text = "English" }
         lang.addView(ne); lang.addView(en)
-        lang.check(if (prefs.nepali) 1 else 2)
+        lang.check(if (prefs.nepali) ne.id else en.id)
         lang.setOnCheckedChangeListener { _, id ->
-            prefs.nepali = id == 1
+            prefs.nepali = id == ne.id
             App.onSettingsChanged(this)
             build()
         }
@@ -77,6 +96,156 @@ class SettingsActivity : Activity() {
         buildMore()
     }
 
-    /** Further sections are added by later stages. */
-    private fun buildMore() {}
+    private fun button(label: String, onClick: () -> Unit) =
+        box.addView(Ui.button(this, label, borderless = false) { onClick() }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, 0) }, Ui.lp())
+
+    private fun buildMore() {
+        // Notification
+        section(l.s("सूचना (नोटिफिकेसन)", "Notification"))
+        box.addView(CheckBox(this).apply {
+            text = l.s("आजको मिति सूचनामा देखाउनुहोस्", "Show today's date as a notification")
+            isChecked = prefs.notificationEnabled
+            setOnCheckedChangeListener { _, on ->
+                prefs.notificationEnabled = on
+                if (on && !Tray.canPost(this@SettingsActivity)) askForNotifications()
+                Tray.refreshAsync(this@SettingsActivity, Tray.Reason.APP_OPEN)
+                build()
+            }
+        })
+        if (prefs.notificationEnabled && !Tray.canPost(this)) {
+            note(l.s("एन्ड्रोइडले यो एपका सूचना रोकेको छ।", "Android is blocking this app's notifications."))
+            button(l.s("सूचना अनुमति खोल्नुहोस्", "Open notification settings")) { openNotificationSettings() }
+        }
+        note(l.s(
+            "Xiaomi, Oppo, Vivo र Realme फोनमा: रिस्टार्टपछि वा मध्यरातमा मिति अद्यावधिक नभए फोनको सेटिङमा Patro लाई “Autostart” अनुमति दिनुहोस् र ब्याट्री प्रतिबन्ध हटाउनुहोस्।",
+            "On Xiaomi, Oppo, Vivo and Realme phones: if the date doesn't update after a restart or at midnight, allow “Autostart” for Patro in the phone's settings and remove its battery restriction.",
+        ))
+
+        // Sources
+        section(l.s("डेटा स्रोत", "Data sources"))
+        note(l.s(
+            "माथिको स्रोतलाई प्राथमिकता दिइन्छ। तपाईंका सम्पादन सबैभन्दा माथि, एपसँगै आएको डेटा सबैभन्दा तल।",
+            "Sources higher in the list win. Your edits come before all of them, built-in data after.",
+        ))
+        val sources = Repo.sources
+        for ((i, m) in sources.withIndex()) sourceRow(i, m)
+        button(l.s("URL थप्नुहोस्", "Add URL")) { addUrlDialog() }
+        button(l.s("फाइलबाट थप्नुहोस्", "Add from file")) { openFile(REQ_SOURCE) }
+        if (sources.any { it.url != null && it.enabled }) {
+            button(l.s("सबै URL अहिले अद्यावधिक गर्नुहोस्", "Refresh all URLs now")) { working(); SourceOps.refresh(this, null, ::finished) }
+        }
+        box.addView(CheckBox(this).apply {
+            text = l.s("महिनामा एक पटक स्वतः अद्यावधिक (Wi-Fi मा मात्र)", "Refresh monthly (unmetered networks only)")
+            isChecked = prefs.autoRefresh
+            setOnCheckedChangeListener { _, on -> prefs.autoRefresh = on; RefreshJob.sync(this@SettingsActivity) }
+        })
+
+        // Own edits
+        section(l.s("तपाईंका सम्पादन", "Your edits"))
+        button(l.s("फाइलमा निर्यात", "Export to file")) {
+            start(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "patro-edits.json"), REQ_EXPORT)
+        }
+        button(l.s("फाइलबाट आयात", "Import from file")) { openFile(REQ_EDITS) }
+    }
+
+    private fun sourceRow(index: Int, m: SourceMeta) {
+        val row = Ui.horizontal(this)
+        row.addView(CheckBox(this).apply {
+            text = m.name; isChecked = m.enabled
+            setOnCheckedChangeListener { _, on -> SourceOps.setEnabled(this@SettingsActivity, m.id, on, ::finished) }
+        }, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (index > 0) row.addView(Ui.button(this, "↑") { SourceOps.moveUp(this, m.id, ::finished) }.apply {
+            contentDescription = l.s("माथि सार्नुहोस्: ", "Move up: ") + m.name
+        })
+        if (m.url != null) row.addView(Ui.button(this, "⟳") { working(); SourceOps.refresh(this, m.id, ::finished) }.apply {
+            contentDescription = l.s("अद्यावधिक: ", "Refresh: ") + m.name
+        })
+        row.addView(Ui.button(this, "✕") {
+            AlertDialog.Builder(this).setMessage(l.s("“${m.name}” हटाउने?", "Remove “${m.name}”?"))
+                .setPositiveButton(l.delete) { _, _ -> SourceOps.remove(this, m.id, ::finished) }
+                .setNegativeButton(l.cancel, null).show()
+        }.apply { contentDescription = l.s("हटाउनुहोस्: ", "Remove: ") + m.name })
+        box.addView(row)
+
+        val updated = Instant.ofEpochMilli(m.updatedAt).atZone(ZoneId.systemDefault()).toLocalDate()
+        note(listOfNotNull(
+            m.url ?: l.s("फाइल", "File"),
+            l.bs + " " + m.years.joinToString(", ") { l.digits(it) },
+            l.s("अद्यावधिक: ", "Updated: ") + l.adDateShort(updated),
+        ).joinToString(" · "))
+        m.error?.let {
+            box.addView(Ui.text(this, l.s("पछिल्लो अद्यावधिक असफल, पुरानो डेटा राखिएको छ: ", "Last refresh failed, keeping the old data: ") + it, 13f, R.color.holiday))
+        }
+    }
+
+    private fun addUrlDialog() {
+        val v = Ui.vertical(this, 20f)
+        val url = EditText(this).apply { hint = "https://…"; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI }
+        val name = EditText(this).apply { hint = l.s("नाम (ऐच्छिक)", "Name (optional)"); inputType = InputType.TYPE_CLASS_TEXT }
+        v.addView(url, Ui.lp()); v.addView(name, Ui.lp())
+        val d = AlertDialog.Builder(this).setTitle(l.s("URL थप्नुहोस्", "Add URL")).setView(v)
+            .setPositiveButton(l.save, null).setNegativeButton(l.cancel, null).show()
+        val ok = d.getButton(AlertDialog.BUTTON_POSITIVE)
+        ok.setOnClickListener {
+            ok.isEnabled = false
+            working()
+            SourceOps.addUrl(this, name.text.toString(), url.text.toString()) { e ->
+                if (isDestroyed) return@addUrl
+                ok.isEnabled = true
+                if (e == null) d.dismiss() // on failure keep what was typed
+                finished(e)
+            }
+        }
+    }
+
+    private fun working() = Toast.makeText(this, l.s("डाउनलोड हुँदैछ…", "Downloading…"), Toast.LENGTH_SHORT).show()
+
+    private fun finished(error: String?) {
+        if (isDestroyed) return
+        build()
+        if (error != null) AlertDialog.Builder(this).setTitle(l.s("सकिएन", "That didn't work")).setMessage(error).setPositiveButton(l.close, null).show()
+    }
+
+    private fun openFile(req: Int) = // "*/*": many file managers don't know the JSON type
+        start(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), req)
+
+    private fun start(i: Intent, req: Int) = try {
+        startActivityForResult(i, req)
+    } catch (e: ActivityNotFoundException) { finished(l.s("फाइल एप भेटिएन", "No file picker found")) }
+
+    @Deprecated("Framework API; the replacement needs AndroidX")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) return
+        when (requestCode) {
+            REQ_SOURCE -> SourceOps.importFile(this, uri, ::finished)
+            REQ_EXPORT -> SourceOps.exportEdits(this, uri) { e ->
+                if (e == null) Toast.makeText(this, l.s("निर्यात भयो", "Exported"), Toast.LENGTH_SHORT).show() else finished(e)
+            }
+            REQ_EDITS -> AlertDialog.Builder(this)
+                .setMessage(prefs.l10n().s("यसले तपाईंका हालका सबै सम्पादन बदल्नेछ। जारी राख्ने?", "This replaces all your current edits. Continue?"))
+                .setPositiveButton(prefs.l10n().s("बदल्नुहोस्", "Replace")) { _, _ -> SourceOps.importEdits(this, uri, ::finished) }
+                .setNegativeButton(prefs.l10n().cancel, null).show()
+        }
+    }
+
+    private fun askForNotifications() {
+        if (Build.VERSION.SDK_INT >= 33 && (!prefs.askedNotificationPermission || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))) {
+            prefs.askedNotificationPermission = true
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), App.REQ_NOTIF)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        Tray.refreshAsync(this, Tray.Reason.APP_OPEN)
+    }
+
+    private fun openNotificationSettings() =
+        startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+
+    private companion object {
+        const val REQ_SOURCE = 1
+        const val REQ_EDITS = 2
+        const val REQ_EXPORT = 3
+    }
 }

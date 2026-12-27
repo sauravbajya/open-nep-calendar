@@ -3,6 +3,7 @@ package np.bajra.patro.ui
 import android.app.Activity
 import android.app.AlertDialog
 import android.view.Gravity
+import android.view.View
 import android.widget.LinearLayout
 import android.widget.NumberPicker
 import android.widget.RadioButton
@@ -24,8 +25,8 @@ object GoToDate {
         val box = Ui.vertical(a, 16f)
 
         val mode = RadioGroup(a).apply { orientation = RadioGroup.HORIZONTAL; gravity = Gravity.CENTER }
-        val rbBs = RadioButton(a).apply { id = 1; text = l.bs; textSize = 16f }
-        val rbAd = RadioButton(a).apply { id = 2; text = l.ad; textSize = 16f }
+        val rbBs = RadioButton(a).apply { id = View.generateViewId(); text = l.bs; textSize = 16f }
+        val rbAd = RadioButton(a).apply { id = View.generateViewId(); text = l.ad; textSize = 16f }
         mode.addView(rbBs); mode.addView(rbAd)
         box.addView(mode)
 
@@ -105,7 +106,7 @@ object GoToDate {
         configure(true, start)
         mode.setOnCheckedChangeListener { _, id ->
             val current = target?.let { table.toEpochDay(it) } ?: start
-            configure(id == 1, current)
+            configure(id == rbBs.id, current)
         }
 
         AlertDialog.Builder(a)
