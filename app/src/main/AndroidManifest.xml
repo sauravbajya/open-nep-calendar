@@ -3,10 +3,12 @@
 
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Only for user-added https data sources. -->
+    <!-- User-added https data sources, and app updates from GitHub. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Required by JobScheduler for the optional "unmetered network" refresh job. -->
+    <!-- Required by JobScheduler for jobs that wait for an unmetered network, and for "Wi-Fi only". -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- To open Android's installer for a downloaded update. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:allowBackup="true"
@@ -31,6 +33,12 @@
             android:name=".data.RefreshJobService"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".update.UpdateJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".update.InstallReceiver" android:exported="false" />
 
         <receiver android:name=".notify.SystemEventReceiver" android:exported="true">
             <intent-filter>

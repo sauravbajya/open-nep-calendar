@@ -2,6 +2,7 @@ package np.bajra.patro.cal
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -78,9 +79,14 @@ class TithiTest {
         assertTrue("too many mismatches vs Drik: ${c.mismatches}/${c.total}", c.mismatches * 100 <= c.total * 3)
     }
 
+    /** Hamro Patro's data isn't ours to publish, so the file is git-ignored; without it these tests are skipped. */
+    private fun assumeHamroData() =
+        assumeTrue("hamro_tithi.csv is not here", javaClass.classLoader!!.getResource("hamro_tithi.csv") != null)
+
     /** Hamro Patro panchanga tithi index, BS 2079-2083. */
     @Test
     fun compareWithHamroPanchanga() {
+        assumeHamroData()
         val c = compare("hamro_tithi.csv", 2)
         println("Tithi vs Hamro Patro panchanga index: ${c.total} days, ${c.mismatches} mismatches\n${c.report}")
         assertTrue(c.total > 1800)
@@ -93,6 +99,7 @@ class TithiTest {
      */
     @Test
     fun reportHamroDisplayedName() {
+        assumeHamroData()
         val c = compare("hamro_tithi.csv", 2) { cols ->
             val raw = cols[2].toInt()
             when (val n = cols[3]) {

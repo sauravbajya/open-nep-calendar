@@ -4,9 +4,11 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.drawable.StateListDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
@@ -29,19 +31,26 @@ import np.bajra.patro.data.SourceOps
 import np.bajra.patro.notify.Tray
 import np.bajra.patro.text.L10n
 import np.bajra.patro.ui.Ui
+import np.bajra.patro.update.UpdateJob
+import np.bajra.patro.update.Updater
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Locale
 
 class SettingsActivity : Activity() {
     private lateinit var prefs: Prefs
     private lateinit var l: L10n
     private lateinit var page: LinearLayout
     private lateinit var box: LinearLayout
+    private lateinit var updateBox: LinearLayout
+    private lateinit var scroll: ScrollView
+    private var scrollToUpdates = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs.get(this)
-        val scroll = ScrollView(this)
+        scrollToUpdates = savedInstanceState == null && intent.getBooleanExtra(EXTRA_UPDATES, false)
+        scroll = ScrollView(this)
         page = Ui.vertical(this, 16f)
         scroll.addView(page)
         scroll.setOnApplyWindowInsetsListener { v, insets ->
@@ -58,8 +67,18 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Updater.listener = ::buildUpdates
         build()
         if (!Repo.loaded) Repo.load(this) { if (!isDestroyed) build() }
+        if (scrollToUpdates) {
+            scrollToUpdates = false
+            scroll.post { scroll.fullScroll(View.FOCUS_DOWN) } // Updates is the last card
+        }
+    }
+
+    override fun onPause() {
+        Updater.listener = null
+        super.onPause()
     }
 
     /** Starts a titled card; [box] is where the following items go. */
@@ -188,6 +207,68 @@ class SettingsActivity : Activity() {
             start(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("application/json").putExtra(Intent.EXTRA_TITLE, "patro-edits.json"), REQ_EXPORT)
         }
         button(l.s("फाइलबाट आयात", "Import from file")) { openFile(REQ_EDITS) }
+
+        // Updates
+        section(l.s("अद्यावधिक", "Updates"))
+        updateBox = box
+        buildUpdates()
+    }
+
+    /** Also called on its own while a check or download is running. */
+    private fun buildUpdates() {
+        box = updateBox
+        box.removeAllViews()
+        note(l.s("हालको संस्करण: ", "Installed version: ") + l.digits(Updater.installedName(this)))
+        val found = Updater.available(this)
+        if (found != null) {
+            val mb = l.digits(String.format(Locale.ROOT, "%.1f", found.size / 1e6))
+            box.addView(Ui.text(this, l.s("नयाँ संस्करण ${l.digits(found.versionName)} उपलब्ध छ ($mb MB)", "Version ${found.versionName} is available ($mb MB)"), 15f, bold = true))
+        } else if (Updater.upToDate) {
+            note(l.s("तपाईंसँग सबैभन्दा नयाँ संस्करण छ।", "You have the latest version."))
+        }
+        Updater.error?.let {
+            box.addView(Ui.text(this, l.s("अद्यावधिक असफल: ", "Update failed: ") + it, 13f, R.color.holiday))
+        }
+        when (Updater.state) {
+            Updater.State.CHECKING -> note(l.s("जाँच हुँदैछ…", "Checking…"))
+            Updater.State.DOWNLOADING -> note(l.s("डाउनलोड हुँदैछ… ", "Downloading… ") + l.digits(Updater.percent) + "%")
+            Updater.State.INSTALLING -> note(l.s("इन्स्टल गर्न तयार हुँदैछ…", "Preparing to install…"))
+            Updater.State.IDLE -> {
+                if (found != null) button(l.s("डाउनलोड गरी इन्स्टल गर्नुहोस्", "Download and install")) { startUpdate() }
+                button(l.s("अद्यावधिक जाँच्नुहोस्", "Check for updates")) { Updater.check(this) }
+            }
+        }
+        box.addView(CheckBox(this).apply {
+            text = l.s("दिनमा एक पटक स्वतः जाँच्नुहोस्", "Check automatically once a day")
+            isChecked = prefs.autoUpdateCheck
+            setOnCheckedChangeListener { _, on -> prefs.autoUpdateCheck = on; UpdateJob.sync(this@SettingsActivity) }
+        })
+        box.addView(CheckBox(this).apply {
+            text = l.s("Wi-Fi मा मात्र अद्यावधिक गर्नुहोस्", "Update over Wi-Fi only")
+            isChecked = prefs.updateWifiOnly
+            setOnCheckedChangeListener { _, on -> prefs.updateWifiOnly = on; UpdateJob.sync(this@SettingsActivity, changed = true) }
+        })
+    }
+
+    /** Asks for whatever is still missing (install permission, Wi-Fi), then downloads. */
+    private fun startUpdate() {
+        val release = Updater.available(this) ?: return
+        val l = prefs.l10n()
+        if (!packageManager.canRequestPackageInstalls()) {
+            AlertDialog.Builder(this)
+                .setMessage(l.s("अद्यावधिक गर्न एन्ड्रोइडको सेटिङमा Patro लाई एप इन्स्टल गर्ने अनुमति दिनुहोस्।", "To update itself, Patro needs your permission to install apps. Allow it on the next screen, then come back."))
+                .setPositiveButton(l.s("सेटिङ खोल्नुहोस्", "Open settings")) { _, _ ->
+                    start(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")), REQ_INSTALL_PERMISSION)
+                }
+                .setNegativeButton(l.cancel, null).show()
+        } else if (prefs.updateWifiOnly && Updater.onMeteredNetwork(this)) {
+            AlertDialog.Builder(this)
+                .setMessage(l.s("तपाईं Wi-Fi मा हुनुहुन्न। मोबाइल डेटा प्रयोग गरेर डाउनलोड गर्ने?", "You're not on Wi-Fi. Download using mobile data?"))
+                .setPositiveButton(l.s("डाउनलोड", "Download")) { _, _ -> Updater.downloadAndInstall(this, release) }
+                .setNegativeButton(l.cancel, null).show()
+        } else {
+            Updater.downloadAndInstall(this, release)
+        }
     }
 
     private fun sourceRow(index: Int, m: SourceMeta) {
@@ -257,6 +338,10 @@ class SettingsActivity : Activity() {
 
     @Deprecated("Framework API; the replacement needs AndroidX")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == REQ_INSTALL_PERMISSION) { // the result code is always "canceled"
+            if (packageManager.canRequestPackageInstalls()) startUpdate()
+            return
+        }
         val uri = data?.data
         if (resultCode != RESULT_OK || uri == null) return
         when (requestCode) {
@@ -285,9 +370,14 @@ class SettingsActivity : Activity() {
     private fun openNotificationSettings() =
         startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
 
-    private companion object {
-        const val REQ_SOURCE = 1
-        const val REQ_EDITS = 2
-        const val REQ_EXPORT = 3
+    companion object {
+        private const val REQ_SOURCE = 1
+        private const val REQ_EDITS = 2
+        private const val REQ_EXPORT = 3
+        private const val REQ_INSTALL_PERMISSION = 4
+        private const val EXTRA_UPDATES = "updates"
+
+        /** Opens Settings at the Updates card. */
+        fun updatesIntent(ctx: Context) = Intent(ctx, SettingsActivity::class.java).putExtra(EXTRA_UPDATES, true)
     }
 }

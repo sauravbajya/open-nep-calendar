@@ -10,6 +10,7 @@ Kotlin and standard Android Views, with no third-party runtime libraries, ads or
 - Your own events, hidden events and tithi corrections
 - Extra data from HTTPS URLs or files
 - Nepali and English, light and dark
+- Updates itself from this repo's releases, after asking you
 
 Where the calendar data comes from, and what is still unconfirmed, is in
 [DATA_SOURCES.md](DATA_SOURCES.md).
@@ -54,14 +55,34 @@ first, which deletes your edits (export them in Settings beforehand).
 
 ## Install
 
+Download the APK from the [latest release](https://github.com/sauravbajya/open-nep-calendar/releases/latest)
+and open it on the phone. Android asks you to allow installs from the app you opened it with.
+Or, from a computer:
+
 ```sh
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
-Or copy the APK to the phone and open it; Android asks you to allow installs from that app.
-
 On Xiaomi, Oppo, Vivo and Realme phones, allow "Autostart" for Patro and remove its battery
 restriction if the date doesn't change at midnight or after a restart.
+
+## Updates
+
+⋮ → Updates has "Check for updates", a daily automatic check (on by default) and "Update over
+Wi-Fi only" (on by default). The automatic check only shows a notification; nothing is downloaded
+or installed until you tap it. The check downloads one small file from GitHub and sends nothing
+about you or your calendar. With "Wi-Fi only" on, automatic checks wait for an unmetered network
+and a download over mobile data asks first.
+
+To publish a version, raise `versionCode` and `versionName` in `app/build.gradle.kts`, commit,
+push, and run:
+
+```sh
+tools/release.sh "What changed"
+```
+
+It runs the tests, builds the signed APK and creates the GitHub release with the APK and the
+`update.json` the app looks for. It needs `keystore.properties` and a signed-in `gh`.
 
 ## Yearly data update
 
@@ -97,7 +118,7 @@ When the government publishes the holidays for a new year in Nepal Rajpatra (for
    `data/bs-month-days.csv`, set the year's status to `verified`, and run `python3 tools/gen_table.py`.
 2. Add `data/assets/years/<year>.json`. Don't guess dates that aren't published; leave them out.
 3. Record the sources and any conflicts in `DATA_SOURCES.md`.
-4. Raise `versionCode` in `app/build.gradle.kts`, run the tests, and build and install the release.
+4. Publish a new version (see Updates).
 
 The same file also works without rebuilding: add it in the app under Settings → Data sources,
 from a file or an HTTPS URL. A source file may also be a list of year objects.

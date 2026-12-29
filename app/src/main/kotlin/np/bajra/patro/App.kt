@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import np.bajra.patro.data.RefreshJob
 import np.bajra.patro.notify.Tray
+import np.bajra.patro.update.UpdateJob
 
 /** App-level hooks. */
 object App {
@@ -23,6 +24,7 @@ object App {
         }
         Tray.refreshAsync(a, Tray.Reason.APP_OPEN)
         RefreshJob.sync(a)
+        UpdateJob.sync(a)
     }
 
     /** Language or other display settings changed. */

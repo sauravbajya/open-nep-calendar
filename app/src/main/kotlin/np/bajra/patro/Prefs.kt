@@ -33,6 +33,24 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean("auto_refresh", false)
         set(v) = sp.edit().putBoolean("auto_refresh", v).apply()
 
+    var autoUpdateCheck: Boolean
+        get() = sp.getBoolean("update_auto", true)
+        set(v) = sp.edit().putBoolean("update_auto", v).apply()
+
+    var updateWifiOnly: Boolean
+        get() = sp.getBoolean("update_wifi", true)
+        set(v) = sp.edit().putBoolean("update_wifi", v).apply()
+
+    /** The update.json of a newer version found by the last check. */
+    var foundUpdate: String?
+        get() = sp.getString("update_found", null)
+        set(v) = sp.edit().putString("update_found", v).apply()
+
+    /** Version code the user was last notified about. */
+    var notifiedUpdate: Long
+        get() = sp.getLong("update_notified", 0)
+        set(v) = sp.edit().putLong("update_notified", v).apply()
+
     /** Epoch day on which the user swiped the notification away (respected until midnight or app open). */
     var notifDismissedDay: Long
         get() = sp.getLong("notif_dismissed", Long.MIN_VALUE)

@@ -18,7 +18,9 @@ class SystemEventReceiver : BroadcastReceiver() {
                 Tray.refreshAsync(context, Tray.Reason.SYSTEM) { pending.finish() }
                 if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
                     np.bajra.patro.data.RefreshJob.sync(context)
+                    np.bajra.patro.update.UpdateJob.sync(context)
                 }
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) np.bajra.patro.update.Updater.onAppReplaced(context)
             }
         }
     }

@@ -82,7 +82,8 @@ Calculated offline (`Tithi.kt`): Moon–Sun elongation at apparent sunrise in Ka
 (27.7172 N, 85.3240 E, UTC+05:45). Moon: Meeus ch. 47; Sun: Meeus ch. 25; ΔT:
 Espenak–Meeus. The app labels it "calculated". An imported `tithi` value overrides it.
 
-Comparison (unit tests, `app/src/test/resources`):
+Comparison (unit tests, `app/src/test/resources`). The Hamro Patro file is their data in bulk, so
+it is not in this repo and its tests are skipped when it is missing:
 
 | Reference | Days | Mismatches |
 |-----------|------|------------|

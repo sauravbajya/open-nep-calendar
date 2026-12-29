@@ -97,6 +97,22 @@ class FetcherTest {
         fails("too long") { Fetcher.get(url, null, null, totalMs = 300) }
     }
 
+    @Test fun downloadKeepsOnlyIntactFiles() {
+        val body = "a".repeat(50_000)
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(body.toByteArray()).joinToString("") { "%02x".format(it) }
+        val f = java.io.File.createTempFile("patro", ".apk")
+        val url = serve { _, s -> s.send("200 OK", body = body) }
+        val seen = ArrayList<Int>()
+        Fetcher.download(url, f, body.length, sha) { seen += it }
+        assertEquals(body, f.readText())
+        assertEquals(100, seen.last())
+        fails("damaged") { Fetcher.download(url, f, body.length, "0".repeat(64)) {} }
+        assertTrue(!f.exists())
+        fails("damaged") { Fetcher.download(url, f, body.length - 1, sha) {} } // too long
+        fails("damaged") { Fetcher.download(url, f, body.length + 1, sha) {} } // cut short
+        assertTrue(!f.exists())
+    }
+
     @Test fun readLimitedStripsBom() {
         assertEquals("{}", Fetcher.readLimited(ByteArrayInputStream("\uFEFF{}".toByteArray())))
     }

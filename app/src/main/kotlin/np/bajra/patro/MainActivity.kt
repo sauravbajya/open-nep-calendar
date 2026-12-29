@@ -273,10 +273,12 @@ class MainActivity : Activity(), MonthView.Listener {
         val pm = PopupMenu(this, anchor)
         pm.menu.add(0, 1, 0, l.goTo)
         pm.menu.add(0, 2, 1, l.settings)
+        pm.menu.add(0, 3, 2, l.s("अद्यावधिक", "Updates"))
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
                 1 -> GoToDate.show(this, year, month) { d -> jumpTo(d) }
                 2 -> startActivity(Intent(this, SettingsActivity::class.java))
+                3 -> startActivity(SettingsActivity.updatesIntent(this))
             }
             true
         }

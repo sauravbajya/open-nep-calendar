@@ -9,3 +9,5 @@ local.properties
 *.keystore
 keystore.properties
 signing/
+# Bulk data from hamropatro.com, for local comparison only
+hamro_tithi.csv
