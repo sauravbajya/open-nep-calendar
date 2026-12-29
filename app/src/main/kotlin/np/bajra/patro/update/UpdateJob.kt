@@ -40,7 +40,7 @@ object UpdateJob {
 
 class UpdateJobService : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        Updater.checkInBackground(this) { jobFinished(params, false) }
+        Updater.checkInBackground(this) { ok -> jobFinished(params, !ok) } // after a failure, retry with back-off
         return true
     }
 

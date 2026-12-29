@@ -81,11 +81,11 @@ object Updater {
         }
     }
 
-    /** The scheduled check: only ever shows a notification, once per version. */
-    fun checkInBackground(ctx: Context, done: () -> Unit) {
+    /** The scheduled check: only ever shows a notification, once per version. [done] gets whether it worked. */
+    fun checkInBackground(ctx: Context, done: (Boolean) -> Unit) {
         val app = ctx.applicationContext
         worker.execute {
-            try {
+            val ok = try {
                 val r = checkBlocking(app)
                 val prefs = Prefs.get(app)
                 if (r != null && prefs.notifiedUpdate != r.versionCode) {
@@ -93,7 +93,9 @@ object Updater {
                     prefs.notifiedUpdate = r.versionCode
                 }
                 main.post { listener?.invoke() }
-            } catch (e: Exception) { /* offline or no release: the next run tries again */ } finally { done() }
+                true
+            } catch (e: Exception) { false }
+            done(ok)
         }
     }
 
