@@ -121,9 +121,9 @@ object Tray {
         val dayDigits = Prefs.NE.digits(d.day) // always Nepali digits
 
         val look = Look.of(prefs.theme)
-        val light = Skin.preview(ctx, look, prefs.themeMode == Prefs.MODE_DARK)
+        val light = Skin.preview(ctx, look, prefs.themeMode == Prefs.MODE_DARK, depth = true)
         val night = when (prefs.themeMode) {
-            Prefs.MODE_SYSTEM -> Skin.preview(ctx, look, true)
+            Prefs.MODE_SYSTEM -> Skin.preview(ctx, look, true, depth = true)
             else -> light
         }
         val colors = intArrayOf(panel(light), panel(night), light.color(R.attr.accent), night.color(R.attr.accent)).joinToString(",")

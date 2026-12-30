@@ -95,7 +95,7 @@ object DayCard {
         top.add(d.lines(d.text(d.rel, 14f, R.attr.ink2, true), d.text(d.weekday, 23f, bold = true), d.text(d.ad, 14f, R.attr.ink2), d.text("${d.tithiName}, ${d.paksha}", 14f, R.attr.ink2)).grow())
         top.addView(d.edit())
         hero.addView(top, Ui.lp().margins(d.a, l = if (hero === box) 0f else 20f, r = if (hero === box) 0f else 4f))
-        n.setShadowLayer(Ui.dp(d.a, 5f).toFloat(), 0f, Ui.dp(d.a, 3f).toFloat(), if (Ui.skin.dark) 0xCC000000.toInt() else 0x40102030)
+        if (Ui.skin.depth) n.setShadowLayer(Ui.dp(d.a, 5f).toFloat(), 0f, Ui.dp(d.a, 3f).toFloat(), if (Ui.skin.dark) 0xCC000000.toInt() else 0x40102030)
         val card = Ui.card(d.a); box.addView(card, Ui.lp())
         facts(d, card)
     }
@@ -184,7 +184,7 @@ object DayCard {
 
     private fun pane(d: Day, label: String, right: String?, line: Int, color: Int) = Ui.vertical(d.a).apply {
         background = Art.Pane(d.a, label, right, Ui.color(line), Ui.color(color))
-        elevation = Ui.dp(d.a, 5f).toFloat()
+        elevation = Ui.lift(d.a, 5f)
         setPadding(Ui.dp(d.a, 16f), Ui.dp(d.a, 26f), Ui.dp(d.a, 12f), Ui.dp(d.a, 12f))
     }
 

@@ -129,7 +129,7 @@ from a file or an HTTPS URL. A source file may also be a list of year objects.
 
 `Look` in `ui/Skin.kt` lists the themes and their styles; the colours are in `res/values/looks.xml`.
 `ui/CellArt.kt` draws the day cells, `ui/DayCard.kt` the details, and `MainActivity.header` the top.
-`Ui.raise` gives cards their shadows, and `Tray` paints the date notification in the theme's colours.
+`Ui.raise` gives cards their shadows when "Shadows and depth" is on in Settings (off by default), and `Tray` paints the date notification in the theme's colours.
 
 Debug builds are a separate app (`np.bajra.patro.debug`), so they install next to the released one.
 

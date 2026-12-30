@@ -174,7 +174,7 @@ class MainActivity : Activity(), MonthView.Listener {
             Look.SEASON -> monthView
             Look.JADE -> FrameLayout(this).apply {
                 background = Art.Pane(context, "", null, Ui.color(R.attr.accent), 0)
-                elevation = Ui.dp(context, 5f).toFloat()
+                elevation = Ui.lift(context, 5f)
                 setPadding(Ui.dp(context, 6f), Ui.dp(context, 18f), Ui.dp(context, 6f), Ui.dp(context, 6f)); addView(monthView)
             }
             else -> FrameLayout(this).apply {
@@ -188,7 +188,7 @@ class MainActivity : Activity(), MonthView.Listener {
             // Side by side; the grid scrolls on its own if the screen is too short for its rows.
             val columns = LinearLayout(this)
             val gridScroll = ScrollView(this).apply { addView(grid) }
-            if (onSeason) { gridScroll.setBackgroundColor(CellArt.mix(seasonColor(), 0xFF000000.toInt(), .22f)); seasonGrid = gridScroll }
+            if (onSeason) { gridScroll.setBackgroundColor(seasonGridColor()); seasonGrid = gridScroll }
             else { gridScroll.setPadding(Ui.dp(this, side), Ui.dp(this, 4f), Ui.dp(this, 6f), Ui.dp(this, 12f)); gridScroll.clipToPadding = false }
             columns.addView(gridScroll, Ui.lp(0, match, 1.3f))
             columns.addView(scroll, Ui.lp(0, match, 1f))
@@ -211,6 +211,9 @@ class MainActivity : Activity(), MonthView.Listener {
         val c = light[SEASON_OF[month - 1]].toInt()
         return if (Ui.skin.dark) CellArt.mix(c, 0xFF000000.toInt(), .32f) else c
     }
+
+    /** In landscape the grid continues the lower edge of the header. */
+    private fun seasonGridColor() = if (Ui.skin.depth) CellArt.mix(seasonColor(), 0xFF000000.toInt(), .22f) else seasonColor()
 
     private fun seasonName() = arrayOf("वसन्त" to "Spring", "ग्रीष्म" to "Summer", "वर्षा" to "Monsoon", "शरद्" to "Autumn", "हेमन्त" to "Pre-winter", "शिशिर" to "Winter")
         .let { it[SEASON_OF[month - 1]] }.let { l.s("${it.first} ऋतु", it.second) }
@@ -235,7 +238,7 @@ class MainActivity : Activity(), MonthView.Listener {
                 fun shape(color: Int, l: Float, r: Float) = GradientDrawable().apply { setColor(Ui.color(color)); cornerRadii = floatArrayOf(l, l, r, r, r, r, l, l) }
                 prevBtn.filled(shape(R.attr.box2, o, i)); nextBtn.filled(shape(R.attr.box2, i, o)); todayBtn.filled(shape(R.attr.today, i, i))
                 todayBtn.setTextColor(Ui.color(R.attr.onToday))
-                for (b in arrayOf(prevBtn, nextBtn, todayBtn)) b.elevation = Ui.dp(this, 3f).toFloat()
+                for (b in arrayOf(prevBtn, nextBtn, todayBtn)) b.elevation = Ui.lift(this, 3f)
                 bar.clipToPadding = false
                 bar.addView(prevBtn, Ui.lp(wrap, wrap)); bar.addView(todayBtn, Ui.lp(wrap, wrap).margins(this, l = 3f, r = 3f)); bar.addView(nextBtn, Ui.lp(wrap, wrap)); bar.addView(menuBtn)
                 return bar
@@ -263,7 +266,7 @@ class MainActivity : Activity(), MonthView.Listener {
                     if (!beside) addView(about, Ui.lp())
                     val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
                     background = Art.SeasonBlock(context, if (portrait) Ui.dp(context, 24f).toFloat() else 0f).also { seasonBlock = it }
-                    if (portrait) elevation = Ui.dp(context, 8f).toFloat()
+                    if (portrait) elevation = Ui.lift(context, 8f)
                 }
             }
             Look.RETRO -> if (tall) {
@@ -311,7 +314,7 @@ class MainActivity : Activity(), MonthView.Listener {
         if (look == Look.JADE) title.setTextColor(Ui.color(R.attr.ring))
         bar.addView(titles, Ui.lp(0, wrap, 1f))
         val months = Ui.horizontal(this).apply { addView(todayBtn); addView(prevBtn); addView(nextBtn) }
-        if (look == Look.JADE) { months.background = Ui.rounded(this, 0f, R.attr.surface, R.attr.line); months.elevation = Ui.dp(this, 3f).toFloat() }
+        if (look == Look.JADE) { months.background = Ui.rounded(this, 0f, R.attr.surface, R.attr.line); months.elevation = Ui.lift(this, 3f) }
         else Ui.raise(months, radiusDp = if (look == Look.GRUVBOX) 4f else 24f)
         bar.clipToPadding = false
         bar.addView(months, Ui.lp(wrap, wrap).margins(this, t = 4f, b = 4f)); bar.addView(menuBtn)
@@ -346,7 +349,7 @@ class MainActivity : Activity(), MonthView.Listener {
             title.text = l.bsMonth(month)
             s.text = l.digits(year) + " · " + (if (model.provisional) l.provisional else seasonName())
             seasonBlock?.color = seasonColor()
-            ((monthView.parent as? View)?.takeIf { it is ScrollView })?.setBackgroundColor(CellArt.mix(seasonColor(), 0xFF000000.toInt(), .22f))
+            ((monthView.parent as? View)?.takeIf { it is ScrollView })?.setBackgroundColor(seasonGridColor())
         }
         prevBtn.isEnabled = !(year == table.firstYear && month == 1)
         nextBtn.isEnabled = !(year == table.lastYear && month == 12)

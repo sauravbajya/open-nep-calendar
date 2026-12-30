@@ -181,6 +181,11 @@ class SettingsActivity : Activity() {
         val strip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
         box.addView(strip, Ui.lp().margins(this, t = 8f))
         strip.post { chosen?.let { strip.scrollTo(it.left - (strip.width - it.width) / 2, 0) } }
+        box.addView(CheckBox(this).apply {
+            text = l.s("छाया र गहिराइ", "Shadows and depth")
+            isChecked = prefs.depth
+            setOnClickListener { prefs.depth = isChecked; themeChanged() }
+        }, Ui.lp().margins(this, t = 8f))
     }
 
     private fun themeChanged() {

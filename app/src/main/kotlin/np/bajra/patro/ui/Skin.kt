@@ -30,8 +30,8 @@ enum class Look(val id: String, val ne: String, val en: String, val light: Int, 
     }
 }
 
-/** The colours and typeface of one look in light or dark. [ctx] must already carry its style. */
-class Skin(private val ctx: Context, val look: Look, val dark: Boolean) {
+/** The colours and typeface of one look in light or dark, flat or with [depth]. [ctx] must already carry its style. */
+class Skin(private val ctx: Context, val look: Look, val dark: Boolean, val depth: Boolean) {
     private val cache = SparseIntArray()
 
     fun color(attr: Int): Int {
@@ -73,7 +73,7 @@ class Skin(private val ctx: Context, val look: Look, val dark: Boolean) {
         }
 
         /** Identifies what is on screen, to notice a changed setting. */
-        fun key(ctx: Context) = Prefs.get(ctx).theme + isDark(ctx) + Prefs.get(ctx).nepali
+        fun key(ctx: Context) = Prefs.get(ctx).theme + isDark(ctx) + Prefs.get(ctx).nepali + Prefs.get(ctx).depth
 
         /** Call before super.onCreate: sets the style and makes the window draw behind the system bars. */
         fun apply(a: Activity) {
@@ -83,7 +83,7 @@ class Skin(private val ctx: Context, val look: Look, val dark: Boolean) {
             a.setTheme(style)
             // Not the activity itself: [now] outlives it.
             val app = a.applicationContext.createConfigurationContext(a.resources.configuration)
-            now = Skin(ContextThemeWrapper(app, style), look, dark)
+            now = Skin(ContextThemeWrapper(app, style), look, dark, Prefs.get(a).depth)
         }
 
         @Suppress("DEPRECATION")
@@ -104,8 +104,8 @@ class Skin(private val ctx: Context, val look: Look, val dark: Boolean) {
             a.splashScreen.setSplashScreenTheme(if (mode == Prefs.MODE_SYSTEM) 0 else if (mode == Prefs.MODE_DARK) look.dark else look.light)
         }
 
-        fun preview(ctx: Context, look: Look, dark: Boolean = isDark(ctx)): Skin {
-            return Skin(ContextThemeWrapper(ctx, if (dark) look.dark else look.light), look, dark)
+        fun preview(ctx: Context, look: Look, dark: Boolean = isDark(ctx), depth: Boolean = Prefs.get(ctx).depth): Skin {
+            return Skin(ContextThemeWrapper(ctx, if (dark) look.dark else look.light), look, dark, depth)
         }
     }
 }

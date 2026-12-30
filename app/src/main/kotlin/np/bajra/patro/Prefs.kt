@@ -21,6 +21,11 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getString("theme", null) ?: "classic"
         set(v) = sp.edit().putString("theme", v).apply()
 
+    /** Shadows and shading in the calendar; off = flat. */
+    var depth: Boolean
+        get() = sp.getBoolean("depth", false)
+        set(v) = sp.edit().putBoolean("depth", v).apply()
+
     /** Bit i set = weekday i (0 = Sunday) is a weekend day. Default: Saturday. */
     var weekendMask: Int
         get() = sp.getInt("weekend", 1 shl 6)

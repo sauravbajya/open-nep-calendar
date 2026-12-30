@@ -77,16 +77,19 @@ object Ui {
 
     /**
      * Lifts [v] off the background: a soft shadow with a light upper edge, or a solid shadow in the looks that
-     * imitate print and pixels. Call it after setting the padding.
+     * imitate print and pixels. Without depth it is a flat card with a thin line. Call it after setting the padding.
      */
     fun raise(v: View, fill: Int = color(R.attr.surface), radiusDp: Float = skin.look.radius, stroke: Int? = null, strokeDp: Float = 1f) {
         val ctx = v.context
-        val hard = when (skin.look) { Look.RETRO -> 5f; Look.EIGHT_BIT -> 4f; else -> 0f }
+        val hard = when (skin.look) { Look.RETRO -> 5f; Look.EIGHT_BIT -> 4f; else -> 0f }.let { if (skin.depth) it else 0f }
         if (skin.look == Look.EIGHT_BIT) v.background = Art.PixelBox(fill, color(R.attr.line), dp(ctx, 3f), dp(ctx, hard))
         else v.background = Art.Raised(ctx, fill, radiusDp, stroke, strokeDp, hard)
         if (hard > 0) v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight + dp(ctx, hard), v.paddingBottom + dp(ctx, hard))
-        else v.elevation = dp(ctx, if (skin.dark) 8f else 6f).toFloat()
+        else v.elevation = lift(ctx, if (skin.dark) 8f else 6f)
     }
+
+    /** Elevation in px: none when the calendar is flat. */
+    fun lift(ctx: Context, v: Float) = if (skin.depth) dp(ctx, v).toFloat() else 0f
 
     fun rounded(ctx: Context, radiusDp: Float, fill: Int, stroke: Int? = null) = solid(ctx, radiusDp, color(fill)).apply {
         if (stroke != null) setStroke(dp(ctx, if (skin.look == Look.JADE) 2f else 1f), color(stroke))

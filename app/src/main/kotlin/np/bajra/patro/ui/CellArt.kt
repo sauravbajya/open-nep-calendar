@@ -64,8 +64,8 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
     private val moons = if (look == Look.MOON) arrayOfNulls<Path>(31) else null
     private val discColor = if (s.dark) 0xFF2B3350.toInt() else 0xFF34405F.toInt()
     private val litColor = if (s.dark) 0xFFF3E9C9.toInt() else WHITE
-    private val up = lifted(today, s.dark, dp)
-    private val sheen = sheen(today, 0f, 1f)
+    private val up = lifted(today, s, dp)
+    private val sheen = sheen(today, 0f, 1f, s.depth)
     private val shine = LinearGradient(0f, 0f, 0f, .6f, 0x80FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp; shader = shine }
     init { up.shader = sheen }
@@ -163,7 +163,7 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
             Look.RETRO -> {
                 val rr = min(25 * dp, h / 2 - 1.5f * dp)
                 if (isToday) {
-                    fill.color = if (s.dark) 0xFF120905.toInt() else 0xFF3B2016.toInt(); c.drawCircle(cx + 2.5f * dp, cy + 2.5f * dp, rr - dp, fill)
+                    if (s.depth) { fill.color = if (s.dark) 0xFF120905.toInt() else 0xFF3B2016.toInt(); c.drawCircle(cx + 2.5f * dp, cy + 2.5f * dp, rr - dp, fill) }
                     fill.color = today; c.drawCircle(cx, cy, rr - dp, fill)
                 }
                 else if (mark || hasEvent) {
@@ -177,7 +177,7 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
                 val hw = (max(num.measureText(n), 38 * dp) / 2 + 3 * dp).coerceAtMost(w / 2 - 1 * dp)
                 if (isRed && !isToday) color2 = ink
                 if (isToday || isRed) box(c, cx - hw, cy - hh, cx + hw, cy + hh, 0f, if (isToday) today else holidayBg)
-                if (isToday || isRed) { // bevel
+                if (s.depth && (isToday || isRed)) { // bevel
                     val e = 2 * dp; val base = if (isToday) today else holidayBg
                     val lit = mix(base or 0xFF000000.toInt(), WHITE, .45f); val low = mix(base or 0xFF000000.toInt(), 0xFF000000.toInt(), .4f)
                     fill.color = low; c.drawRect(cx - hw, cy + hh - e, cx + hw, cy + hh, fill); c.drawRect(cx + hw - e, cy - hh, cx + hw, cy + hh, fill)
@@ -208,6 +208,7 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
         at.setScale(1f, b - t); at.postTranslate(0f, t)
         sheen.setLocalMatrix(at); shine.setLocalMatrix(at)
         c.drawRoundRect(r, rad, rad, up)
+        if (!s.depth) return
         r.inset(dp / 2, dp / 2)
         c.drawRoundRect(r, rad, rad, edge)
     }
@@ -254,14 +255,14 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
     companion object {
         private const val WHITE = -1
         /** Paint for a shape that floats above the page (shadows need Android 9; older versions leave them out). */
-        fun lifted(color: Int, dark: Boolean, dp: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        fun lifted(color: Int, s: Skin, dp: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = WHITE
-            setShadowLayer(5 * dp, 0f, 2.5f * dp, if (dark) 0xB3000000.toInt() else (mix(color, 0xFF000000.toInt(), .45f) and 0xFFFFFF) or 0x80000000.toInt())
+            if (s.depth) setShadowLayer(5 * dp, 0f, 2.5f * dp, if (s.dark) 0xB3000000.toInt() else (mix(color, 0xFF000000.toInt(), .45f) and 0xFFFFFF) or 0x80000000.toInt())
         }
 
-        /** [color] with light falling on it from above. */
-        fun sheen(color: Int, y0: Float, y1: Float) =
-            LinearGradient(0f, y0, 0f, y1, mix(color, WHITE, .2f), mix(color, 0xFF000000.toInt(), .1f), Shader.TileMode.CLAMP)
+        /** [color] with light falling on it from above, or plain without [depth]. */
+        fun sheen(color: Int, y0: Float, y1: Float, depth: Boolean) =
+            LinearGradient(0f, y0, 0f, y1, if (depth) mix(color, WHITE, .2f) else color, if (depth) mix(color, 0xFF000000.toInt(), .1f) else color, Shader.TileMode.CLAMP)
 
         private const val TEAL = 0xFF179299.toInt()
 

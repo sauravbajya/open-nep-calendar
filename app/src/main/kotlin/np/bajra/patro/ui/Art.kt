@@ -42,18 +42,19 @@ object Art {
         private var light: Shader? = null
         override fun onBoundsChange(b: Rect) {
             r.set(b); r.right -= hard; r.bottom -= hard
-            shade = LinearGradient(0f, r.top, 0f, r.bottom, CellArt.mix(fill, -1, if (dark) .07f else .5f), CellArt.mix(fill, 0xFF000000.toInt(), if (dark) .10f else .025f), Shader.TileMode.CLAMP)
+            shade = if (!Ui.skin.depth) null else LinearGradient(0f, r.top, 0f, r.bottom, CellArt.mix(fill, -1, if (dark) .07f else .5f), CellArt.mix(fill, 0xFF000000.toInt(), if (dark) .10f else .025f), Shader.TileMode.CLAMP)
             light = LinearGradient(0f, r.top, 0f, r.top + 40 * dp, if (dark) 0x4DFFFFFF else -1, 0x00FFFFFF, Shader.TileMode.CLAMP)
         }
         override fun getOutline(o: Outline) {
             o.setRoundRect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt(), rad)
-            o.alpha = if (hard > 0) 0f else 1f
+            o.alpha = if (hard > 0 || !Ui.skin.depth) 0f else 1f
         }
         override fun draw(c: Canvas) {
             if (hard > 0) { p.color = if (dark) 0xFF120905.toInt() else 0xFF3B2016.toInt(); c.drawRoundRect(r.left + hard, r.top + hard, r.right + hard, r.bottom + hard, rad, rad, p) }
-            p.color = -1; p.shader = shade; c.drawRoundRect(r, rad, rad, p); p.shader = null
+            p.color = if (shade == null) fill else -1; p.shader = shade; c.drawRoundRect(r, rad, rad, p); p.shader = null
+            if (!Ui.skin.depth && stroke == null && Ui.skin.look == Look.MATERIAL) return
             p.style = Paint.Style.STROKE
-            val edge = stroke ?: if (hard > 0) Ui.color(R.attr.ink) else null
+            val edge = stroke ?: if (hard > 0) Ui.color(R.attr.ink) else if (!Ui.skin.depth) Ui.color(R.attr.line) else null
             if (edge != null) { p.strokeWidth = if (hard > 0) 1.5f * dp else sw; p.color = edge } else { p.strokeWidth = dp; p.color = -1; p.shader = light }
             val i = p.strokeWidth / 2
             c.drawRoundRect(r.left + i, r.top + i, r.right - i, r.bottom - i, rad - i, rad - i, p)
@@ -71,6 +72,7 @@ object Art {
             val l = b.left.toFloat(); val t = b.top.toFloat(); val r = b.right - d; val o = b.bottom - d
             if (drop > 0) { p.color = if (Ui.skin.dark) 0xFF000000.toInt() else 0xFF7F8F45.toInt(); c.block(l + d, t + d, r + d, o + d) }
             p.color = edge; c.block(l, t, r, o)
+            if (!Ui.skin.depth) { p.color = fill; c.drawRect(l + e, t + e, r - e, o - e, p); return }
             p.color = low; c.drawRect(l + e, t + e, r - e, o - e, p)
             p.color = lit; c.drawRect(l + e, t + e, r - 2 * e, o - 2 * e, p)
             p.color = fill; c.drawRect(l + 2 * e, t + 2 * e, r - 2 * e, o - 2 * e, p)
@@ -86,7 +88,7 @@ object Art {
             set(v) { if (field != v) { field = v; shade() } }
         private var sky: Shader? = null
         private fun shade() {
-            sky = LinearGradient(0f, 0f, 0f, bounds.height().toFloat(), CellArt.mix(color, -1, .13f), CellArt.mix(color, 0xFF000000.toInt(), .22f), Shader.TileMode.CLAMP)
+            sky = LinearGradient(0f, 0f, 0f, bounds.height().toFloat(), if (Ui.skin.depth) CellArt.mix(color, -1, .13f) else color, if (Ui.skin.depth) CellArt.mix(color, 0xFF000000.toInt(), .22f) else color, Shader.TileMode.CLAMP)
             invalidateSelf()
         }
         override fun onBoundsChange(b: Rect) {
@@ -101,7 +103,7 @@ object Art {
             c.save(); c.clipPath(clip)
             p.color = -1; p.shader = sky; c.drawRect(bounds, p); p.shader = null
             val w = bounds.width().toFloat()
-            for (k in 0..2) {
+            if (Ui.skin.depth) for (k in 0..2) {
                 val base = 118 * dp + k * 46 * dp
                 path.rewind(); path.moveTo(0f, bounds.height().toFloat())
                 for (i in 0..14) {
@@ -127,7 +129,7 @@ object Art {
         init { p.textSize = Ui.skin.size(14f); p.typeface = Ui.skin.bold }
         override fun draw(c: Canvas) {
             val y = 12 * dp
-            p.shader = shade ?: LinearGradient(0f, y, 0f, bounds.bottom.toFloat(), CellArt.mix(fill, -1, if (Ui.skin.dark) .06f else .4f), fill, Shader.TileMode.CLAMP).also { shade = it }
+            p.shader = shade ?: LinearGradient(0f, y, 0f, bounds.bottom.toFloat(), CellArt.mix(fill, -1, if (!Ui.skin.depth) 0f else if (Ui.skin.dark) .06f else .4f), fill, Shader.TileMode.CLAMP).also { shade = it }
             p.color = -1; c.drawRect(bounds.left.toFloat(), y, bounds.right.toFloat(), bounds.bottom.toFloat(), p); p.shader = null
             if (left.isNotEmpty()) { // the label's half above the line needs the page colour, not the shadow
                 p.color = fill
@@ -175,11 +177,11 @@ object Art {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Ui.skin.bold }
         private var shape: Path? = null
         private val dp = resources.displayMetrics.density
-        private val up = CellArt.lifted(Ui.color(R.attr.today), Ui.skin.dark, dp)
+        private val up = CellArt.lifted(Ui.color(R.attr.today), Ui.skin, dp)
         override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
             val r = min(w, h) / 2f - 5 * dp
             shape = CellArt.scallop(9, r, 0.055f)
-            up.shader = CellArt.sheen(Ui.color(R.attr.today), -r, r)
+            up.shader = CellArt.sheen(Ui.color(R.attr.today), -r, r, Ui.skin.depth)
         }
         override fun onDraw(c: Canvas) {
             c.translate(width / 2f, height / 2f)
@@ -196,14 +198,14 @@ object Art {
             val r = min(width, height) / 2f * if (disc != null) .88f else 1f
             c.translate(width / 2f, height / 2f)
             if (disc != null) {
-                p.setShadowLayer(r * .14f, 0f, r * .05f, if (Ui.skin.dark) 0x66F3E9C9 else 0x66202C48)
+                if (Ui.skin.depth) p.setShadowLayer(r * .14f, 0f, r * .05f, if (Ui.skin.dark) 0x66F3E9C9 else 0x66202C48)
                 p.color = disc; c.drawCircle(0f, 0f, r, p); p.clearShadowLayer()
             }
             else { p.color = lit; p.style = Paint.Style.STROKE; p.strokeWidth = r * .1f; c.drawCircle(0f, 0f, r * .95f, p); p.style = Paint.Style.FILL }
             p.color = lit
             val path = CellArt.moonPath(tithi, r * if (disc != null) .97f else .95f)
             c.drawPath(path, p)
-            if (disc == null) return
+            if (disc == null || !Ui.skin.depth) return
             // Craters on the lit side, then light from the upper left that turns the disc into a ball
             c.save(); c.clipPath(path)
             for (k in CRATERS) {
@@ -233,6 +235,8 @@ object Art {
         }
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
+            if (!Ui.skin.depth) { p.color = flap; c.drawRoundRect(0f, 0f, w, h, 12 * dp, 12 * dp, p) }
+            else {
             p.color = if (Ui.skin.dark) 0xFF120905.toInt() else 0x553B2016; c.drawRoundRect(2 * dp, 6 * dp, w - 2 * dp, h, 12 * dp, 12 * dp, p)
             c.save(); c.clipRect(0f, 0f, w, h / 2)
             p.color = CellArt.mix(flap, -1, .14f); c.drawRoundRect(0f, 0f, w, h, 12 * dp, 12 * dp, p)
@@ -240,6 +244,7 @@ object Art {
             p.color = flap; c.drawRoundRect(0f, 0f, w, h - 4 * dp, 12 * dp, 12 * dp, p); c.restore()
             // The upper flap throws a shadow on the lower one
             p.color = -1; p.shader = LinearGradient(0f, h / 2, 0f, h / 2 + 14 * dp, 0x66000000, 0, Shader.TileMode.CLAMP); c.drawRect(0f, h / 2, w, h / 2 + 14 * dp, p); p.shader = null
+            }
             if (bottom == null) line(c, top, h * .53f, h * .74f)
             else { line(c, top, h * .27f, 24 * dp); line(c, bottom, h * .76f, 16 * dp) }
             p.color = Ui.color(R.attr.bg)
@@ -270,7 +275,7 @@ object Art {
         override fun draw(c: Canvas) {
             val y = bounds.bottom - 25 * dp
             c.save(); c.clipRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), y)
-            p.setShadowLayer(6 * dp, 0f, 2 * dp, 0x73200A00)
+            if (Ui.skin.depth) p.setShadowLayer(6 * dp, 0f, 2 * dp, 0x73200A00)
             for ((i, r) in intArrayOf(112, 92, 72, 52, 32).withIndex()) { p.color = bands[i]; c.drawCircle(bounds.right - 90 * dp, y, r * dp, p) }
             p.clearShadowLayer(); c.restore()
             for (i in 0..4) { p.color = bands[i]; c.drawRect(bounds.left.toFloat(), y + i * 5 * dp, bounds.right.toFloat(), y + (i + 1) * 5 * dp, p) }
