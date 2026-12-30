@@ -54,16 +54,21 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
     /** Shapes around the two numbers grow a little with large system text. */
     private val grow = (small.textSize / (11 * dp)).coerceIn(1f, 1.18f)
     private val cookie = if (look == Look.MATERIAL) scallop(9, 27 * dp, 0.055f) else null
-    private val ears = if (look == Look.CATPPUCCIN) Path().apply {
+    private val cat = if (look == Look.CATPPUCCIN) Path().apply {
         for (d in intArrayOf(-1, 1)) {
             moveTo(d * 20 * dp, 6 * dp); lineTo(d * 20 * dp, -4 * dp)
             quadTo(d * 20 * dp, -7 * dp, d * 17 * dp, -5.5f * dp); lineTo(d * 4 * dp, 5 * dp); close()
         }
+        op(Path().apply { addRoundRect(-22 * dp, 0f, 22 * dp, 48 * dp, 13 * dp, 13 * dp, Path.Direction.CW) }, Path.Op.UNION)
     } else null
     private val moons = if (look == Look.MOON) arrayOfNulls<Path>(31) else null
     private val discColor = if (s.dark) 0xFF2B3350.toInt() else 0xFF34405F.toInt()
     private val litColor = if (s.dark) 0xFFF3E9C9.toInt() else WHITE
-    private val gel = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val up = lifted(today, s.dark, dp)
+    private val sheen = sheen(today, 0f, 1f)
+    private val shine = LinearGradient(0f, 0f, 0f, .6f, 0x80FFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP)
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = dp; shader = shine }
+    init { up.shader = sheen }
 
     /** True if today's cell needs no selection mark of its own (it is always filled). */
     fun draw(
@@ -78,7 +83,7 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
         var color2 = if (isToday) onToday else ink2
         when (look) {
             Look.CLASSIC -> {
-                if (isToday) box(c, l + 3 * dp, t + 3 * dp, l + w - 3 * dp, t + h - 3 * dp, 10 * dp, today)
+                if (isToday) raised(c, l + 3 * dp, t + 3 * dp, l + w - 3 * dp, t + h - 4 * dp, 10 * dp)
                 if (mark) outline(c, l + 2 * dp, t + 2 * dp, l + w - 2 * dp, t + h - 2 * dp, 10 * dp, ring)
                 full(c, l, t, w, h, n, ad, tithi, color, color2)
                 if (hasEvent) {
@@ -88,14 +93,14 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
                 }
             }
             Look.GRUVBOX -> {
-                if (isToday) box(c, l + dp, t + dp, l + w - dp, t + h - dp, 4 * dp, today)
+                if (isToday) raised(c, l + 2 * dp, t + 2 * dp, l + w - 2 * dp, t + h - 3 * dp, 4 * dp)
                 if (mark) outline(c, l + 2 * dp, t + 2 * dp, l + w - 2 * dp, t + h - 2 * dp, 4 * dp, ring)
                 full(c, l, t, w, h, n, ad, tithi, color, color2)
                 if (hasEvent) box(c, l + 5 * dp, t + 6 * dp, l + 10 * dp, t + 11 * dp, 0f, if (isToday) onToday else if (eventHoliday) holiday else accent)
             }
             Look.MOON -> {
                 val hh = min(h - 4 * dp, 76 * dp) / 2
-                if (isToday) box(c, l + 2 * dp, cy - hh, l + w - 2 * dp, cy + hh, 14 * dp, today)
+                if (isToday) raised(c, l + 2 * dp, cy - hh, l + w - 2 * dp, cy + hh, 14 * dp)
                 if (mark) outline(c, l + 3 * dp, cy - hh + dp, l + w - 3 * dp, cy + hh - dp, 14 * dp, ring)
                 num.color = color
                 c.drawText(n, cx, cy - 2 * dp, num)
@@ -108,39 +113,26 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
             }
             Look.BIG_DAY -> {
                 val hh = min(h - 4 * dp, 56 * dp) / 2
-                if (isToday) box(c, cx - 23 * dp, cy - hh, cx + 23 * dp, cy + hh, 23 * dp, today)
+                if (isToday) raised(c, cx - 23 * dp, cy - hh, cx + 23 * dp, cy + hh, 23 * dp)
                 if (mark) outline(c, cx - 22 * dp, cy - hh + dp, cx + 22 * dp, cy + hh - dp, 22 * dp, ring)
                 pair(c, cx, cy, w, n, ad, color, color2)
                 if (hasEvent && !isRed) dot(c, cx + 16 * dp, cy - hh + 7 * dp, if (isToday) onToday else ink)
             }
             Look.SEASON -> {
                 val hh = min(h - 2 * dp, 58 * dp) / 2
-                if (isToday) { box(c, l + 2 * dp, cy - hh, l + w - 2 * dp, cy + hh, 10 * dp, today); color2 = 0xFF33505A.toInt() }
+                if (isToday) { raised(c, l + 2 * dp, cy - hh, l + w - 2 * dp, cy + hh, 10 * dp); color2 = 0xFF33505A.toInt() }
                 else if (eventHoliday) box(c, l + 2 * dp, cy - hh, l + w - 2 * dp, cy + hh, 10 * dp, sel)
                 if (mark) outline(c, l + 3 * dp, cy - hh + dp, l + w - 3 * dp, cy + hh - dp, 9 * dp, ring)
                 pair(c, cx, cy, w, n, ad, color, color2)
                 if (hasEvent && !eventHoliday) dot(c, l + w - 9 * dp, cy - hh + 9 * dp, if (isToday) onToday else ink2)
             }
-            Look.GLASS -> {
-                if (isToday) {
-                    val hh = min(h - 6 * dp, 58 * dp) / 2
-                    r.set(cx - 23 * dp, cy - hh, cx + 23 * dp, cy + hh)
-                    gelAt(r)
-                    c.drawRoundRect(r, 18 * dp, 18 * dp, gel)
-                    r.inset(dp * .7f, dp * .7f)
-                    stroke.color = 0x8CFFFFFF.toInt(); stroke.strokeWidth = 1.2f * dp
-                    c.drawRoundRect(r, 17.3f * dp, 17.3f * dp, stroke); stroke.strokeWidth = 2 * dp
-                }
-                pair(c, cx, cy, w, n, ad, color, color2)
-                if (hasEvent && !isRed) dot(c, cx + 17 * dp, cy - 18 * dp, if (isToday) onToday else accent)
-            }
             Look.CATPPUCCIN -> {
                 val top = cy - 24 * dp
                 if (isToday || isSelected) {
-                    val f = if (isToday) today else sel
-                    c.save(); c.scale(grow, grow, cx, cy)
-                    box(c, cx - 22 * dp, top, cx + 22 * dp, top + 48 * dp, 13 * dp, f)
-                    c.translate(cx, top); c.drawPath(ears!!, fill); c.restore()
+                    c.save(); c.scale(grow, grow, cx, cy); c.translate(cx, top)
+                    at.setScale(1f, 55 * dp); at.postTranslate(0f, -7 * dp); sheen.setLocalMatrix(at)
+                    fill.color = sel
+                    c.drawPath(cat!!, if (isToday) up else fill); c.restore()
                 }
                 pair(c, cx, cy + dp, w, n, ad, color, color2)
                 if (hasEvent && !isToday) {
@@ -150,7 +142,11 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
             }
             Look.MATERIAL -> {
                 fill.color = if (isToday) today else sel
-                if (isToday) { c.save(); c.translate(cx, cy); c.scale(grow, grow); c.drawPath(cookie!!, fill); c.restore() }
+                if (isToday) {
+                    c.save(); c.translate(cx, cy); c.scale(grow, grow)
+                    at.setScale(1f, 54 * dp); at.postTranslate(0f, -27 * dp); sheen.setLocalMatrix(at)
+                    c.drawPath(cookie!!, up); c.restore()
+                }
                 else if (isSelected) c.drawCircle(cx, cy, 26 * dp * grow, fill)
                 pair(c, cx, cy, w, n, ad, color, color2)
                 if (hasEvent && !isToday) dot(c, cx + 19 * dp, cy - 20 * dp, if (eventHoliday) holiday else accent)
@@ -159,15 +155,17 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
                 val hh = min(h - 6 * dp, 58 * dp) / 2
                 if (isToday) {
                     if (glow != null) c.drawRect(cx - 23 * dp, cy - hh, cx + 23 * dp, cy + hh, glow)
-                    box(c, cx - 23 * dp, cy - hh, cx + 23 * dp, cy + hh, 0f, today)
+                    raised(c, cx - 23 * dp, cy - hh, cx + 23 * dp, cy + hh, 0f)
                 } else if (hasEvent) box(c, cx - 23 * dp, cy - hh, cx + 23 * dp, cy + hh, 0f, sel)
                 if (mark) outline(c, cx - 22 * dp, cy - hh + dp, cx + 22 * dp, cy + hh - dp, 0f, ring)
                 pair(c, cx, cy, w, n, ad, color, color2)
             }
             Look.RETRO -> {
                 val rr = min(25 * dp, h / 2 - 1.5f * dp)
-                fill.color = today
-                if (isToday) c.drawCircle(cx, cy, rr, fill)
+                if (isToday) {
+                    fill.color = if (s.dark) 0xFF120905.toInt() else 0xFF3B2016.toInt(); c.drawCircle(cx + 2.5f * dp, cy + 2.5f * dp, rr - dp, fill)
+                    fill.color = today; c.drawCircle(cx, cy, rr - dp, fill)
+                }
                 else if (mark || hasEvent) {
                     stroke.color = if (mark) ring else line; stroke.strokeWidth = 3 * dp
                     c.drawCircle(cx, cy, rr - 1.5f * dp, stroke); stroke.strokeWidth = 2 * dp
@@ -179,6 +177,13 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
                 val hw = (max(num.measureText(n), 38 * dp) / 2 + 3 * dp).coerceAtMost(w / 2 - 1 * dp)
                 if (isRed && !isToday) color2 = ink
                 if (isToday || isRed) box(c, cx - hw, cy - hh, cx + hw, cy + hh, 0f, if (isToday) today else holidayBg)
+                if (isToday || isRed) { // bevel
+                    val e = 2 * dp; val base = if (isToday) today else holidayBg
+                    val lit = mix(base or 0xFF000000.toInt(), WHITE, .45f); val low = mix(base or 0xFF000000.toInt(), 0xFF000000.toInt(), .4f)
+                    fill.color = low; c.drawRect(cx - hw, cy + hh - e, cx + hw, cy + hh, fill); c.drawRect(cx + hw - e, cy - hh, cx + hw, cy + hh, fill)
+                    if (!isToday) fill.color = lit else fill.color = today // digits reach the edge there
+                    c.drawRect(cx - hw, cy - hh, cx + hw - e, cy - hh + e, fill); c.drawRect(cx - hw, cy - hh, cx - hw + e, cy + hh - e, fill)
+                }
                 if (mark) {
                     val e = 3 * dp
                     fill.color = ring
@@ -197,12 +202,14 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
         if (a11y) outline(c, l + 2 * dp, t + 2 * dp, l + w - 2 * dp, t + h - 2 * dp, look.radius.coerceAtMost(10f) * dp, if (season) WHITE else ring)
     }
 
-    /** The tinted glass of today's cell: lighter at the top, like light through a thick drop. */
-    private fun gelAt(b: RectF) {
-        if (gel.shader == null) gel.shader = LinearGradient(0f, 0f, 0f, 1f, mix(today, WHITE, if (s.dark) 0.6f else 0.3f), today, Shader.TileMode.CLAMP)
-        at.setScale(1f, b.height()); at.postTranslate(b.left, b.top)
-        gel.shader.setLocalMatrix(at)
-        gel.color = WHITE
+    /** Today's shape: shaded, with a shadow below it and a light upper edge. */
+    private fun raised(c: Canvas, l: Float, t: Float, r2: Float, b: Float, rad: Float) {
+        r.set(l, t, r2, b)
+        at.setScale(1f, b - t); at.postTranslate(0f, t)
+        sheen.setLocalMatrix(at); shine.setLocalMatrix(at)
+        c.drawRoundRect(r, rad, rad, up)
+        r.inset(dp / 2, dp / 2)
+        c.drawRoundRect(r, rad, rad, edge)
     }
 
     /** Number with the English day right below it. */
@@ -246,6 +253,16 @@ class CellArt(private val s: Skin, m: DisplayMetrics) {
 
     companion object {
         private const val WHITE = -1
+        /** Paint for a shape that floats above the page (shadows need Android 9; older versions leave them out). */
+        fun lifted(color: Int, dark: Boolean, dp: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = WHITE
+            setShadowLayer(5 * dp, 0f, 2.5f * dp, if (dark) 0xB3000000.toInt() else (mix(color, 0xFF000000.toInt(), .45f) and 0xFFFFFF) or 0x80000000.toInt())
+        }
+
+        /** [color] with light falling on it from above. */
+        fun sheen(color: Int, y0: Float, y1: Float) =
+            LinearGradient(0f, y0, 0f, y1, mix(color, WHITE, .2f), mix(color, 0xFF000000.toInt(), .1f), Shader.TileMode.CLAMP)
+
         private const val TEAL = 0xFF179299.toInt()
 
         fun mix(a: Int, b: Int, t: Float): Int {

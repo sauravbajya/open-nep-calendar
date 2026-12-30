@@ -66,7 +66,6 @@ object DayCard {
             Look.BIG_DAY -> bigDay(day, hero ?: box, box)
             Look.MOON -> moon(day, box)
             Look.SEASON -> season(day, box)
-            Look.GLASS -> glass(day, box)
             Look.GRUVBOX -> gruvbox(day, box)
             Look.CATPPUCCIN -> catppuccin(day, box)
             Look.MATERIAL -> material(day, box)
@@ -96,7 +95,9 @@ object DayCard {
         top.add(d.lines(d.text(d.rel, 14f, R.attr.ink2, true), d.text(d.weekday, 23f, bold = true), d.text(d.ad, 14f, R.attr.ink2), d.text("${d.tithiName}, ${d.paksha}", 14f, R.attr.ink2)).grow())
         top.addView(d.edit())
         hero.addView(top, Ui.lp().margins(d.a, l = if (hero === box) 0f else 20f, r = if (hero === box) 0f else 4f))
-        facts(d, box)
+        n.setShadowLayer(Ui.dp(d.a, 5f).toFloat(), 0f, Ui.dp(d.a, 3f).toFloat(), if (Ui.skin.dark) 0xCC000000.toInt() else 0x40102030)
+        val card = Ui.card(d.a); box.addView(card, Ui.lp())
+        facts(d, card)
     }
 
     private fun moon(d: Day, box: LinearLayout) {
@@ -110,35 +111,29 @@ object DayCard {
     }
 
     private fun season(d: Day, box: LinearLayout) {
-        box.addView(row(d, d.lines(d.text("${d.rel}, ${d.weekday}", 19f, bold = true), d.text("${d.bs} · ${d.ad}", 14f, R.attr.ink2), d.text("${d.tithiName}, ${d.paksha}", 14f, R.attr.ink2)), d.edit()))
-        facts(d, box)
-    }
-
-    private fun glass(d: Day, box: LinearLayout) {
-        val top = Ui.horizontal(d.a)
-        top.addView(d.text(d.number, 56f, bold = true).apply { includeFontPadding = false; setPadding(0, 0, Ui.dp(d.a, 16f), 0) })
-        top.add(d.lines(d.text("${d.rel}, ${d.weekday}", 18f, bold = true), d.text(d.ad, 14f, R.attr.ink2, true), d.text("${d.tithiName}, ${d.paksha}", 14f, R.attr.ink2, true)).grow())
-        top.addView(d.edit())
-        box.addView(top)
-        facts(d, box)
+        val card = Ui.card(d.a); box.addView(card, Ui.lp())
+        card.addView(row(d, d.lines(d.text("${d.rel}, ${d.weekday}", 19f, bold = true), d.text("${d.bs} · ${d.ad}", 14f, R.attr.ink2), d.text("${d.tithiName}, ${d.paksha}", 14f, R.attr.ink2)), d.edit()))
+        facts(d, card)
     }
 
     private fun gruvbox(d: Day, box: LinearLayout) {
-        // A Vim status line, edge to edge
+        // A Vim status line across the top of the pane
+        val card = Ui.vertical(d.a).also { Ui.raise(it); it.clipToOutline = true }
+        val text = Ui.vertical(d.a, 14f)
         val bar = Ui.horizontal(d.a).apply { setBackgroundColor(Ui.color(R.attr.sel)) }
         fun part(s: String, fill: Int?, color: Int, w: Float = 0f) = bar.addView(d.text(s, 13f, color, true).apply {
             val p = Ui.dp(d.a, 12f); setPadding(p, p / 2, p, p / 2); maxLines = 1
             if (fill != null) setBackgroundColor(Ui.color(fill)); if (w > 0) gravity = Gravity.END
         }, Ui.lp(if (w > 0) 0 else WRAP, WRAP, w))
         part(d.rel, R.attr.today, R.attr.onToday); part(d.weekday, R.attr.line, R.attr.ink); part(d.ad, null, R.attr.ink, 1f)
-        box.addView(bar, Ui.lp().margins(d.a, l = -12f, r = -12f))
-        box.addView(row(d, d.lines(d.text(d.bs, 20f, bold = true), d.text("${d.tithiName}, ${d.paksha}", 15f, R.attr.accent)), d.edit()), Ui.lp().margins(d.a, t = 10f, l = 4f))
-        facts(d, box)
+        card.addView(bar, Ui.lp()); card.addView(text, Ui.lp()); box.addView(card, Ui.lp())
+        text.addView(row(d, d.lines(d.text(d.bs, 20f, bold = true), d.text("${d.tithiName}, ${d.paksha}", 15f, R.attr.accent)), d.edit()))
+        facts(d, text)
     }
 
     private fun catppuccin(d: Day, box: LinearLayout) {
         box.addView(Art.Cat(d.a), Ui.lp(Ui.dp(d.a, 92f), Ui.dp(d.a, 36f)).margins(d.a, r = 26f).apply { gravity = Gravity.END })
-        val card = Ui.vertical(d.a, 16f).apply { background = Ui.rounded(d.a, 22f, R.attr.surface).apply { setStroke(Ui.dp(d.a, 2f), Ui.color(R.attr.accent)) } }
+        val card = Ui.vertical(d.a, 16f).also { Ui.raise(it, stroke = Ui.color(R.attr.accent), strokeDp = 2f) }
         box.addView(card, Ui.lp())
         val head = Ui.horizontal(d.a)
         head.addView(d.text(d.number, 42f, R.attr.accent, true).apply { includeFontPadding = false; setPadding(0, 0, Ui.dp(d.a, 12f), 0) })
@@ -161,7 +156,7 @@ object DayCard {
     }
 
     private fun material(d: Day, box: LinearLayout) {
-        fun tile(fill: Int) = Ui.vertical(d.a, 16f).apply { background = Ui.rounded(d.a, 26f, fill) }
+        fun tile(fill: Int) = Ui.vertical(d.a, 16f).also { Ui.raise(it, Ui.color(fill)) }
         val main = tile(R.attr.box1)
         val head = Ui.horizontal(d.a)
         head.addView(Art.Cookie(d.a, d.number), Ui.lp(Ui.dp(d.a, 92f), Ui.dp(d.a, 92f)).margins(d.a, r = 14f))
@@ -189,6 +184,7 @@ object DayCard {
 
     private fun pane(d: Day, label: String, right: String?, line: Int, color: Int) = Ui.vertical(d.a).apply {
         background = Art.Pane(d.a, label, right, Ui.color(line), Ui.color(color))
+        elevation = Ui.dp(d.a, 5f).toFloat()
         setPadding(Ui.dp(d.a, 16f), Ui.dp(d.a, 26f), Ui.dp(d.a, 12f), Ui.dp(d.a, 12f))
     }
 
@@ -213,8 +209,9 @@ object DayCard {
         flaps.addView(Art.Flap(d.a, d.number, null), Ui.lp(Ui.dp(d.a, 112f), Ui.dp(d.a, 100f)).margins(d.a, r = 8f))
         flaps.addView(Art.Flap(d.a, d.weekday, d.ad), Ui.lp(0, Ui.dp(d.a, 100f), 1f))
         box.addView(flaps, Ui.lp())
-        box.addView(row(d, d.text("${d.rel}, ${d.tithiName}, ${d.paksha}", 15f, R.attr.ink2, true), d.edit()), Ui.lp().margins(d.a, t = 4f, l = 4f))
-        facts(d, box)
+        box.addView(row(d, d.text("${d.rel}, ${d.tithiName}, ${d.paksha}", 15f, R.attr.ink2, true), d.edit()), Ui.lp().margins(d.a, t = 4f, b = 4f, l = 4f))
+        val card = Ui.card(d.a); box.addView(card, Ui.lp())
+        facts(d, card)
     }
 
     private fun eightBit(d: Day, box: LinearLayout) {

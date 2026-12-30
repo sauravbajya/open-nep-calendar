@@ -61,10 +61,6 @@ class MonthView(context: Context) : View(context) {
         else if (skin.dark) intArrayOf(0x33FAB387, 0x33F9E2AF, 0x33A6E3A1, 0x3394E2D5, 0x3389B4FA, 0x33CBA6F7, 0x33F38BA8)
         else intArrayOf(0x30FE640B, 0x30DF8E1D, 0x3040A02B, 0x30179299, 0x301E66F5, 0x308839EF, 0x30D20F39)
 
-    /** Told where the selected day is (null: none in view), for looks that draw the selection behind the grid. */
-    var onMark: ((RectF?, Boolean) -> Unit)? = null
-    private val markRect = RectF()
-
     private val headerH = (if (skin.look == Look.CATPPUCCIN || skin.look == Look.EIGHT_BIT) 36 else 30) * dp
     private var cellW = 0f
     private var cellH = 0f
@@ -98,7 +94,6 @@ class MonthView(context: Context) : View(context) {
         a11yFocused = -1
         requestLayout()
         invalidate()
-        mark(true)
         sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
 
@@ -107,7 +102,6 @@ class MonthView(context: Context) : View(context) {
         if (selected == index) return
         selected = index
         invalidate()
-        mark(false)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -127,7 +121,6 @@ class MonthView(context: Context) : View(context) {
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         cellW = w / 7f
         cellH = (h - headerH) / (model?.rows ?: 5)
-        mark(true)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -169,22 +162,6 @@ class MonthView(context: Context) : View(context) {
                 isRed = m.holiday[i] || m.weekend[i], hasEvent = m.hasEvent[i], eventHoliday = m.holiday[i],
             )
         }
-    }
-
-    fun remark() = mark(true)
-
-    /** Reports the selected cell to [onMark]. */
-    private fun mark(jump: Boolean) {
-        val f = onMark ?: return
-        val m = model
-        if (m == null || selected !in 0 until m.days || dragX != 0f || cellW <= 0f) { f(null, jump); return }
-        val pos = m.offset + selected
-        val cx = (pos % 7 + 0.5f) * cellW
-        val ch = (height - headerH) / m.rows
-        val cy = headerH + (pos / 7 + 0.5f) * ch
-        val hh = minOf(ch - 2 * dp, 62 * dp) / 2
-        markRect.set(cx - 25 * dp, cy - hh, cx + 25 * dp, cy + hh)
-        f(markRect, jump)
     }
 
     private fun dayIndexAt(x: Float, y: Float): Int {
@@ -243,7 +220,6 @@ class MonthView(context: Context) : View(context) {
                 if (dragging) {
                     val x = (event.x - downX).coerceIn(-width.toFloat(), width.toFloat())
                     if (x != 0f) reveal(if (x < 0) 1 else -1)
-                    if (dragX == 0f && x != 0f) onMark?.invoke(null, false)
                     dragX = if (neighbour == null) x * 0.25f else x // resist at the end of the range
                     invalidate()
                     return true
@@ -277,7 +253,6 @@ class MonthView(context: Context) : View(context) {
 
     private fun slide(delta: Int) {
         val target = -delta * width.toFloat()
-        onMark?.invoke(null, false)
         val left = abs(target - dragX) / width.coerceAtLeast(1)
         var cancelled = false
         settle = ValueAnimator.ofFloat(dragX, target).apply {
@@ -290,7 +265,7 @@ class MonthView(context: Context) : View(context) {
                     settle = null
                     if (cancelled) return
                     if (delta != 0) listener?.onMonthSettled(delta) // sets the new model, which resets the drag
-                    else { dragX = 0f; neighbour = null; neighbourDelta = 0; invalidate(); mark(true) }
+                    else { dragX = 0f; neighbour = null; neighbourDelta = 0; invalidate() }
                 }
             })
             start()

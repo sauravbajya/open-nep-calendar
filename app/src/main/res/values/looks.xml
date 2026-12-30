@@ -53,7 +53,7 @@
     </style>
 
     <style name="Look.Light.Classic">
-        <item name="bg">#FBF8F6</item>
+        <item name="bg">#F0EBE7</item>
         <item name="surface">#FFFFFF</item>
         <item name="ink">#1C1B1F</item>
         <item name="ink2">#6B6670</item>
@@ -70,8 +70,8 @@
     </style>
 
     <style name="Look.Dark.Classic">
-        <item name="bg">#121212</item>
-        <item name="surface">#1E1E1E</item>
+        <item name="bg">#0E0E10</item>
+        <item name="surface">#212124</item>
         <item name="ink">#E6E1E5</item>
         <item name="ink2">#A8A3AD</item>
         <item name="holiday">#FF6B6B</item>
@@ -87,7 +87,7 @@
     </style>
 
     <style name="Look.Light.BigDay">
-        <item name="bg">#F5F7F8</item>
+        <item name="bg">#E9EDF0</item>
         <item name="surface">#FFFFFF</item>
         <item name="ink">#14181B</item>
         <item name="ink2">#5A6269</item>
@@ -104,8 +104,8 @@
     </style>
 
     <style name="Look.Dark.BigDay">
-        <item name="bg">#0D0F11</item>
-        <item name="surface">#171A1D</item>
+        <item name="bg">#0A0C0E</item>
+        <item name="surface">#1C2024</item>
         <item name="ink">#F0F3F5</item>
         <item name="ink2">#9BA4AC</item>
         <item name="holiday">#FF746B</item>
@@ -121,7 +121,7 @@
     </style>
 
     <style name="Look.Light.Moon">
-        <item name="bg">#E9EDF4</item>
+        <item name="bg">#E1E7F1</item>
         <item name="surface">#FFFFFF</item>
         <item name="ink">#1A2136</item>
         <item name="ink2">#515C78</item>
@@ -138,8 +138,8 @@
     </style>
 
     <style name="Look.Dark.Moon">
-        <item name="bg">#0F1320</item>
-        <item name="surface">#181E30</item>
+        <item name="bg">#0B0E19</item>
+        <item name="surface">#1B2238</item>
         <item name="ink">#ECEFF8</item>
         <item name="ink2">#9CA6C2</item>
         <item name="holiday">#FF8A7E</item>
@@ -155,8 +155,8 @@
     </style>
 
     <style name="Look.Light.Season">
-        <item name="bg">#FFFFFF</item>
-        <item name="surface">#F3F7F8</item>
+        <item name="bg">#E9F0F2</item>
+        <item name="surface">#FFFFFF</item>
         <item name="ink">#132228</item>
         <item name="ink2">#566870</item>
         <item name="holiday">#8A5200</item>
@@ -189,43 +189,9 @@
         <item name="eventBg">#268FD0E0</item>
     </style>
 
-    <style name="Look.Light.Glass">
-        <item name="bg">#A9DDE8</item>
-        <item name="surface">#E4F5F8</item>
-        <item name="ink">#04202E</item>
-        <item name="ink2">#1B465A</item>
-        <item name="holiday">#97001A</item>
-        <item name="accent">#00506E</item>
-        <item name="onAccent">#FFFFFF</item>
-        <item name="line">#3304202E</item>
-        <item name="ring">#00506E</item>
-        <item name="sel">#33FFFFFF</item>
-        <item name="today">#00607F</item>
-        <item name="onToday">#FFFFFF</item>
-        <item name="holidayBg">#2697001A</item>
-        <item name="eventBg">#2600506E</item>
-    </style>
-
-    <style name="Look.Dark.Glass">
-        <item name="bg">#0D1636</item>
-        <item name="surface">#18224A</item>
-        <item name="ink">#FFFFFF</item>
-        <item name="ink2">#D3DBF0</item>
-        <item name="holiday">#FFB4AB</item>
-        <item name="accent">#BFD8FF</item>
-        <item name="onAccent">#0D1638</item>
-        <item name="line">#33FFFFFF</item>
-        <item name="ring">#FFFFFF</item>
-        <item name="sel">#26FFFFFF</item>
-        <item name="today">#CCDEFF</item>
-        <item name="onToday">#0D1638</item>
-        <item name="holidayBg">#33FFB4AB</item>
-        <item name="eventBg">#26BFD8FF</item>
-    </style>
-
     <style name="Look.Light.Gruvbox">
-        <item name="bg">#FBF1C7</item>
-        <item name="surface">#F2E5BC</item>
+        <item name="bg">#EBDBB2</item>
+        <item name="surface">#FBF1C7</item>
         <item name="ink">#3C3836</item>
         <item name="ink2">#665C54</item>
         <item name="holiday">#9D0006</item>
@@ -258,8 +224,8 @@
     </style>
 
     <style name="Look.Light.Catppuccin">
-        <item name="bg">#EFF1F5</item>
-        <item name="surface">#E6E9EF</item>
+        <item name="bg">#DCE0E8</item>
+        <item name="surface">#EFF1F5</item>
         <item name="ink">#4C4F69</item>
         <item name="ink2">#5C5F77</item>
         <item name="holiday">#B80D32</item>
@@ -275,8 +241,8 @@
     </style>
 
     <style name="Look.Dark.Catppuccin">
-        <item name="bg">#1E1E2E</item>
-        <item name="surface">#181825</item>
+        <item name="bg">#11111B</item>
+        <item name="surface">#1E1E2E</item>
         <item name="ink">#CDD6F4</item>
         <item name="ink2">#A6ADC8</item>
         <item name="holiday">#F38BA8</item>
@@ -338,7 +304,7 @@
     </style>
 
     <style name="Look.Light.Jade">
-        <item name="bg">#E9F0E2</item>
+        <item name="bg">#DDE8D5</item>
         <item name="surface">#F5F8EF</item>
         <item name="ink">#1B2B22</item>
         <item name="ink2">#2F6250</item>

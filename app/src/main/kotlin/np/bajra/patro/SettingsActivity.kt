@@ -58,7 +58,7 @@ class SettingsActivity : Activity() {
         prefs = Prefs.get(this)
         scrollToUpdates = savedInstanceState == null && intent.getBooleanExtra(EXTRA_UPDATES, false)
         scroll = ScrollView(this)
-        page = Ui.vertical(this, 16f)
+        page = Ui.vertical(this, 16f).apply { clipToPadding = false } // room for the shadows
         scroll.addView(page)
         scroll.setOnApplyWindowInsetsListener { v, insets ->
             val b = Ui.bars(insets)
@@ -89,7 +89,7 @@ class SettingsActivity : Activity() {
         page.addView(Ui.text(this, title, 14f, R.attr.accent, bold = true).apply {
             setPadding(Ui.dp(this@SettingsActivity, 4f), Ui.dp(this@SettingsActivity, 16f), 0, Ui.dp(this@SettingsActivity, 6f))
         })
-        box = Ui.card(this).apply { val p = Ui.dp(this@SettingsActivity, 12f); setPadding(p, p, p, p) }
+        box = Ui.vertical(this, 12f).also { Ui.raise(it) }
         page.addView(box, Ui.lp())
     }
 
@@ -185,6 +185,7 @@ class SettingsActivity : Activity() {
 
     private fun themeChanged() {
         Skin.rememberForLaunch(this)
+        np.bajra.patro.notify.Tray.refreshAsync(this, np.bajra.patro.notify.Tray.Reason.SETTINGS)
         recreate() // the month view notices when it is shown again
     }
 

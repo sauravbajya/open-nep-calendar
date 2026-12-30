@@ -73,9 +73,19 @@ object Ui {
     }
 
     /** A panel that groups related content, in the shape of the look. */
-    fun card(ctx: Context) = vertical(ctx, 16f).apply {
-        background = if (skin.look == Look.EIGHT_BIT) Art.PixelBox(color(R.attr.surface), color(R.attr.line), dp(ctx, 3f))
-        else rounded(ctx, skin.look.radius, R.attr.surface, if (skin.look == Look.MATERIAL) null else R.attr.line)
+    fun card(ctx: Context) = vertical(ctx, 16f).also { raise(it) }
+
+    /**
+     * Lifts [v] off the background: a soft shadow with a light upper edge, or a solid shadow in the looks that
+     * imitate print and pixels. Call it after setting the padding.
+     */
+    fun raise(v: View, fill: Int = color(R.attr.surface), radiusDp: Float = skin.look.radius, stroke: Int? = null, strokeDp: Float = 1f) {
+        val ctx = v.context
+        val hard = when (skin.look) { Look.RETRO -> 5f; Look.EIGHT_BIT -> 4f; else -> 0f }
+        if (skin.look == Look.EIGHT_BIT) v.background = Art.PixelBox(fill, color(R.attr.line), dp(ctx, 3f), dp(ctx, hard))
+        else v.background = Art.Raised(ctx, fill, radiusDp, stroke, strokeDp, hard)
+        if (hard > 0) v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight + dp(ctx, hard), v.paddingBottom + dp(ctx, hard))
+        else v.elevation = dp(ctx, if (skin.dark) 8f else 6f).toFloat()
     }
 
     fun rounded(ctx: Context, radiusDp: Float, fill: Int, stroke: Int? = null) = solid(ctx, radiusDp, color(fill)).apply {

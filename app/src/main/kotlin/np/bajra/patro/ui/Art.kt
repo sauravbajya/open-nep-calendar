@@ -2,6 +2,11 @@ package np.bajra.patro.ui
 
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Outline
+import android.graphics.RadialGradient
+import android.graphics.Rect
+import android.graphics.Shader
 import android.graphics.ColorFilter
 import android.graphics.Paint
 import android.graphics.Path
@@ -25,15 +30,89 @@ object Art {
         override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** A box whose corners miss one "pixel". */
-    class PixelBox(private val fill: Int, private val edge: Int, private val e: Int) : Simple() {
+    /** A card with a little shading, a light upper edge and either the view's elevation shadow or a solid one. */
+    class Raised(ctx: Context, private val fill: Int, radiusDp: Float, private val stroke: Int?, strokeDp: Float, hardDp: Float) : Simple() {
+        private val dp = ctx.resources.displayMetrics.density
+        private val rad = radiusDp * dp
+        private val hard = hardDp * dp
+        private val sw = strokeDp * dp
+        private val dark = Ui.skin.dark
+        private val r = RectF()
+        private var shade: Shader? = null
+        private var light: Shader? = null
+        override fun onBoundsChange(b: Rect) {
+            r.set(b); r.right -= hard; r.bottom -= hard
+            shade = LinearGradient(0f, r.top, 0f, r.bottom, CellArt.mix(fill, -1, if (dark) .07f else .5f), CellArt.mix(fill, 0xFF000000.toInt(), if (dark) .10f else .025f), Shader.TileMode.CLAMP)
+            light = LinearGradient(0f, r.top, 0f, r.top + 40 * dp, if (dark) 0x4DFFFFFF else -1, 0x00FFFFFF, Shader.TileMode.CLAMP)
+        }
+        override fun getOutline(o: Outline) {
+            o.setRoundRect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt(), rad)
+            o.alpha = if (hard > 0) 0f else 1f
+        }
         override fun draw(c: Canvas) {
-            val b = bounds
-            val l = b.left.toFloat(); val t = b.top.toFloat(); val r = b.right.toFloat(); val o = b.bottom.toFloat()
-            p.color = edge
-            c.drawRect(l + e, t, r - e, o, p); c.drawRect(l, t + e, r, o - e, p)
-            p.color = fill
-            c.drawRect(l + e, t + e, r - e, o - e, p)
+            if (hard > 0) { p.color = if (dark) 0xFF120905.toInt() else 0xFF3B2016.toInt(); c.drawRoundRect(r.left + hard, r.top + hard, r.right + hard, r.bottom + hard, rad, rad, p) }
+            p.color = -1; p.shader = shade; c.drawRoundRect(r, rad, rad, p); p.shader = null
+            p.style = Paint.Style.STROKE
+            val edge = stroke ?: if (hard > 0) Ui.color(R.attr.ink) else null
+            if (edge != null) { p.strokeWidth = if (hard > 0) 1.5f * dp else sw; p.color = edge } else { p.strokeWidth = dp; p.color = -1; p.shader = light }
+            val i = p.strokeWidth / 2
+            c.drawRoundRect(r.left + i, r.top + i, r.right - i, r.bottom - i, rad - i, rad - i, p)
+            p.shader = null; p.style = Paint.Style.FILL
+        }
+    }
+
+    /** A bevelled box whose corners miss one "pixel", with a solid shadow [drop] px down and right. */
+    class PixelBox(private val fill: Int, private val edge: Int, private val e: Int, private val drop: Int = 0) : Simple() {
+        private val lit = CellArt.mix(fill, -1, if (Ui.skin.dark) .28f else .5f)
+        private val low = CellArt.mix(fill, 0xFF000000.toInt(), if (Ui.skin.dark) .4f else .22f)
+        private fun Canvas.block(l: Float, t: Float, r: Float, o: Float) { drawRect(l + e, t, r - e, o, p); drawRect(l, t + e, r, o - e, p) }
+        override fun draw(c: Canvas) {
+            val b = bounds; val d = drop.toFloat()
+            val l = b.left.toFloat(); val t = b.top.toFloat(); val r = b.right - d; val o = b.bottom - d
+            if (drop > 0) { p.color = if (Ui.skin.dark) 0xFF000000.toInt() else 0xFF7F8F45.toInt(); c.block(l + d, t + d, r + d, o + d) }
+            p.color = edge; c.block(l, t, r, o)
+            p.color = low; c.drawRect(l + e, t + e, r - e, o - e, p)
+            p.color = lit; c.drawRect(l + e, t + e, r - 2 * e, o - 2 * e, p)
+            p.color = fill; c.drawRect(l + 2 * e, t + 2 * e, r - 2 * e, o - 2 * e, p)
+        }
+    }
+
+    /** The coloured block of the season look: lit from above, with ridges fading into the distance. */
+    class SeasonBlock(ctx: Context, private val rad: Float) : Simple() {
+        private val dp = ctx.resources.displayMetrics.density
+        private val path = Path()
+        private val clip = Path()
+        var color = 0
+            set(v) { if (field != v) { field = v; shade() } }
+        private var sky: Shader? = null
+        private fun shade() {
+            sky = LinearGradient(0f, 0f, 0f, bounds.height().toFloat(), CellArt.mix(color, -1, .13f), CellArt.mix(color, 0xFF000000.toInt(), .22f), Shader.TileMode.CLAMP)
+            invalidateSelf()
+        }
+        override fun onBoundsChange(b: Rect) {
+            clip.rewind(); clip.addRoundRect(0f, 0f, b.width().toFloat(), b.height().toFloat(), floatArrayOf(0f, 0f, 0f, 0f, rad, rad, rad, rad), Path.Direction.CW)
+            shade()
+        }
+        override fun getOutline(o: Outline) {
+            // Reaches above the screen, so that only the lower corners are round.
+            o.setRoundRect(bounds.left, bounds.top - (rad * 2).toInt(), bounds.right, bounds.bottom, rad); o.alpha = 1f
+        }
+        override fun draw(c: Canvas) {
+            c.save(); c.clipPath(clip)
+            p.color = -1; p.shader = sky; c.drawRect(bounds, p); p.shader = null
+            val w = bounds.width().toFloat()
+            for (k in 0..2) {
+                val base = 118 * dp + k * 46 * dp
+                path.rewind(); path.moveTo(0f, bounds.height().toFloat())
+                for (i in 0..14) {
+                    val y = base + (if (i % 2 == 0) 26 else -12) * dp + 16 * dp * sin(i * 1.7f + k * 2.1f)
+                    path.lineTo(w * i / 14f + if (i in 1..13) 9 * dp * sin(i * 2.3f + k) else 0f, y)
+                }
+                path.lineTo(w, bounds.height().toFloat()); path.close()
+                p.color = if (k == 0) 0x12FFFFFF else 0x16000000
+                c.drawPath(path, p)
+            }
+            c.restore()
         }
     }
 
@@ -41,9 +120,20 @@ object Art {
     class Pane(ctx: Context, private val left: String, private val right: String?, private val lineColor: Int, private val leftColor: Int) : Simple() {
         private val dp = ctx.resources.displayMetrics.density
         private val rightColor = Ui.color(R.attr.ring)
+        private val fill = Ui.color(R.attr.surface)
+        private var shade: Shader? = null
+        override fun onBoundsChange(b: Rect) { shade = null }
+        override fun getOutline(o: Outline) { o.setRect(bounds.left, bounds.top + (12 * dp).toInt(), bounds.right, bounds.bottom); o.alpha = 1f }
         init { p.textSize = Ui.skin.size(14f); p.typeface = Ui.skin.bold }
         override fun draw(c: Canvas) {
             val y = 12 * dp
+            p.shader = shade ?: LinearGradient(0f, y, 0f, bounds.bottom.toFloat(), CellArt.mix(fill, -1, if (Ui.skin.dark) .06f else .4f), fill, Shader.TileMode.CLAMP).also { shade = it }
+            p.color = -1; c.drawRect(bounds.left.toFloat(), y, bounds.right.toFloat(), bounds.bottom.toFloat(), p); p.shader = null
+            if (left.isNotEmpty()) { // the label's half above the line needs the page colour, not the shadow
+                p.color = fill
+                c.drawRect(bounds.left + 9 * dp, y - 10 * dp, bounds.left + 21 * dp + p.measureText(left), y + 2 * dp, p)
+                if (right != null) c.drawRect(bounds.right - 21 * dp - p.measureText(right), y - 10 * dp, bounds.right - 9 * dp, y + 2 * dp, p)
+            }
             val l = bounds.left + dp; val r = bounds.right - dp; val b = bounds.bottom - dp
             val x0 = l + 14 * dp; val w0 = p.measureText(left)
             val w1 = if (right == null) 0f else p.measureText(right); val x1 = r - 14 * dp - w1
@@ -84,10 +174,16 @@ object Art {
     class Cookie(ctx: Context, private val text: String) : View(ctx) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = Ui.skin.bold }
         private var shape: Path? = null
-        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) { shape = CellArt.scallop(9, min(w, h) / 2f, 0.055f) }
+        private val dp = resources.displayMetrics.density
+        private val up = CellArt.lifted(Ui.color(R.attr.today), Ui.skin.dark, dp)
+        override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
+            val r = min(w, h) / 2f - 5 * dp
+            shape = CellArt.scallop(9, r, 0.055f)
+            up.shader = CellArt.sheen(Ui.color(R.attr.today), -r, r)
+        }
         override fun onDraw(c: Canvas) {
             c.translate(width / 2f, height / 2f)
-            p.color = Ui.color(R.attr.today); c.drawPath(shape ?: return, p)
+            c.drawPath(shape ?: return, up)
             p.color = Ui.color(R.attr.onToday); p.textSize = height * 0.46f
             c.drawText(text, 0f, p.textSize * 0.32f, p)
         }
@@ -97,14 +193,31 @@ object Art {
     class Moon(ctx: Context, private val tithi: Int, private val lit: Int, private val disc: Int?) : View(ctx) {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(c: Canvas) {
-            val r = min(width, height) / 2f
+            val r = min(width, height) / 2f * if (disc != null) .88f else 1f
             c.translate(width / 2f, height / 2f)
-            if (disc != null) { p.color = disc; c.drawCircle(0f, 0f, r, p) }
+            if (disc != null) {
+                p.setShadowLayer(r * .14f, 0f, r * .05f, if (Ui.skin.dark) 0x66F3E9C9 else 0x66202C48)
+                p.color = disc; c.drawCircle(0f, 0f, r, p); p.clearShadowLayer()
+            }
             else { p.color = lit; p.style = Paint.Style.STROKE; p.strokeWidth = r * .1f; c.drawCircle(0f, 0f, r * .95f, p); p.style = Paint.Style.FILL }
             p.color = lit
-            c.drawPath(CellArt.moonPath(tithi, r * if (disc != null) .97f else .95f), p)
+            val path = CellArt.moonPath(tithi, r * if (disc != null) .97f else .95f)
+            c.drawPath(path, p)
+            if (disc == null) return
+            // Craters on the lit side, then light from the upper left that turns the disc into a ball
+            c.save(); c.clipPath(path)
+            for (k in CRATERS) {
+                p.color = 0x1F3A3420; c.drawCircle(k[0] * r, k[1] * r, k[2] * r, p)
+                p.color = 0x2EFFFFFF; c.drawCircle((k[0] + .018f) * r, (k[1] + .022f) * r, k[2] * r * .86f, p)
+            }
+            c.restore()
+            p.shader = RadialGradient(-.35f * r, -.4f * r, 1.55f * r, intArrayOf(0x40FFFFFF, 0x00FFFFFF, 0x66000818), floatArrayOf(0f, .45f, 1f), Shader.TileMode.CLAMP)
+            p.color = -1; c.drawCircle(0f, 0f, r, p); p.shader = null
         }
     }
+
+    private val CRATERS = arrayOf(floatArrayOf(-.45f, -.3f, .2f), floatArrayOf(-.62f, .22f, .13f), floatArrayOf(-.2f, .38f, .22f), floatArrayOf(-.12f, -.62f, .12f),
+        floatArrayOf(.3f, -.18f, .24f), floatArrayOf(.5f, .4f, .15f), floatArrayOf(.18f, .72f, .1f), floatArrayOf(.62f, -.4f, .1f))
 
     /** A flap of a flip calendar: one big text across the split, or one text on each half. */
     class Flap(ctx: Context, private val top: String, private val bottom: String?) : View(ctx) {
@@ -120,7 +233,13 @@ object Art {
         }
         override fun onDraw(c: Canvas) {
             val w = width.toFloat(); val h = height.toFloat()
-            p.color = flap; c.drawRoundRect(0f, 0f, w, h, 12 * dp, 12 * dp, p)
+            p.color = if (Ui.skin.dark) 0xFF120905.toInt() else 0x553B2016; c.drawRoundRect(2 * dp, 6 * dp, w - 2 * dp, h, 12 * dp, 12 * dp, p)
+            c.save(); c.clipRect(0f, 0f, w, h / 2)
+            p.color = CellArt.mix(flap, -1, .14f); c.drawRoundRect(0f, 0f, w, h, 12 * dp, 12 * dp, p)
+            c.restore(); c.save(); c.clipRect(0f, h / 2, w, h)
+            p.color = flap; c.drawRoundRect(0f, 0f, w, h - 4 * dp, 12 * dp, 12 * dp, p); c.restore()
+            // The upper flap throws a shadow on the lower one
+            p.color = -1; p.shader = LinearGradient(0f, h / 2, 0f, h / 2 + 14 * dp, 0x66000000, 0, Shader.TileMode.CLAMP); c.drawRect(0f, h / 2, w, h / 2 + 14 * dp, p); p.shader = null
             if (bottom == null) line(c, top, h * .53f, h * .74f)
             else { line(c, top, h * .27f, 24 * dp); line(c, bottom, h * .76f, 16 * dp) }
             p.color = Ui.color(R.attr.bg)
@@ -151,8 +270,9 @@ object Art {
         override fun draw(c: Canvas) {
             val y = bounds.bottom - 25 * dp
             c.save(); c.clipRect(bounds.left.toFloat(), bounds.top.toFloat(), bounds.right.toFloat(), y)
+            p.setShadowLayer(6 * dp, 0f, 2 * dp, 0x73200A00)
             for ((i, r) in intArrayOf(112, 92, 72, 52, 32).withIndex()) { p.color = bands[i]; c.drawCircle(bounds.right - 90 * dp, y, r * dp, p) }
-            c.restore()
+            p.clearShadowLayer(); c.restore()
             for (i in 0..4) { p.color = bands[i]; c.drawRect(bounds.left.toFloat(), y + i * 5 * dp, bounds.right.toFloat(), y + (i + 1) * 5 * dp, p) }
         }
     }
@@ -200,19 +320,12 @@ object Art {
         private val p = Paint(Paint.ANTI_ALIAS_FLAG)
         private val r = RectF()
         private val clip = Path()
-        private val scene = if (s.look == Look.GLASS) intArrayOf(if (s.dark) 0xFF122052.toInt() else 0xFF3FA3DE.toInt(), if (s.dark) 0xFF5A4A80.toInt() else 0xFF17A7BB.toInt()) else null
         override fun onDraw(c: Canvas) {
             r.set(0f, 0f, width.toFloat(), height.toFloat())
             clip.rewind(); clip.addRoundRect(r, 14 * dp, 14 * dp, Path.Direction.CW)
             c.save(); c.clipPath(clip)
-            p.shader = scene?.let { android.graphics.LinearGradient(0f, 0f, 0f, r.bottom, it[0], it[1], android.graphics.Shader.TileMode.CLAMP) }
-            p.color = if (s.look == Look.SEASON) (if (s.dark) 0xFF0F3540.toInt() else 0xFF0E4A5A.toInt()) else s.color(R.attr.bg)
-            c.drawRect(r, p); p.shader = null
-            if (scene != null) {
-                r.inset(5 * dp, 5 * dp)
-                p.color = if (s.dark) 0x660C1230 else 0x73FFFFFF; c.drawRoundRect(r, 12 * dp, 12 * dp, p)
-                p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f * dp; p.color = 0xD9FFFFFF.toInt(); c.drawRoundRect(r, 12 * dp, 12 * dp, p); p.style = Paint.Style.FILL
-            }
+            p.color = if (s.look == Look.SEASON) (if (s.dark) 0xFF0F3540.toInt() else 0xFF0E4A5A.toInt()) else s.color(R.attr.surface)
+            c.drawRect(r, p)
             val k = .82f
             c.scale(k, k)
             val w = width / k / 2; val h = height / k / 2

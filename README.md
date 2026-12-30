@@ -10,7 +10,7 @@ Kotlin and standard Android Views, with no third-party runtime libraries, ads or
 - Your own events, hidden events and tithi corrections
 - Extra data from HTTPS URLs or files
 - Nepali and English
-- Eleven themes, each with a light and a dark version: Classic, Big day, Moon, Season, Liquid glass,
+- Ten themes, each with a light and a dark version: Classic, Big day, Moon, Season,
   Gruvbox, Catppuccin, Material You (your wallpaper's colours from Android 12), Osaka Jade, Retro and 8-bit
 - Updates itself from this repo's releases, after asking you
 
@@ -129,7 +129,7 @@ from a file or an HTTPS URL. A source file may also be a list of year objects.
 
 `Look` in `ui/Skin.kt` lists the themes and their styles; the colours are in `res/values/looks.xml`.
 `ui/CellArt.kt` draws the day cells, `ui/DayCard.kt` the details, and `MainActivity.header` the top.
-Liquid glass bends its background with a shader from Android 13; older versions get frosted panels.
+`Ui.raise` gives cards their shadows, and `Tray` paints the date notification in the theme's colours.
 
 Debug builds are a separate app (`np.bajra.patro.debug`), so they install next to the released one.
 

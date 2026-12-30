@@ -18,7 +18,6 @@ enum class Look(val id: String, val ne: String, val en: String, val light: Int, 
     BIG_DAY("bigday", "ठूलो गते", "Big day", R.style.Look_Light_BigDay, R.style.Look_Dark_BigDay, 20f),
     MOON("moon", "चन्द्रमा", "Moon", R.style.Look_Light_Moon, R.style.Look_Dark_Moon, 22f),
     SEASON("season", "ऋतु", "Season", R.style.Look_Light_Season, R.style.Look_Dark_Season, 14f),
-    GLASS("glass", "लिक्विड ग्लास", "Liquid glass", R.style.Look_Light_Glass, R.style.Look_Dark_Glass, 26f),
     GRUVBOX("gruvbox", "Gruvbox", "Gruvbox", R.style.Look_Light_Gruvbox, R.style.Look_Dark_Gruvbox, 4f),
     CATPPUCCIN("catppuccin", "Catppuccin", "Catppuccin", R.style.Look_Light_Catppuccin, R.style.Look_Dark_Catppuccin, 22f),
     MATERIAL("material", "Material You", "Material You", R.style.Look_Light_Material, R.style.Look_Dark_Material, 26f),
@@ -105,8 +104,7 @@ class Skin(private val ctx: Context, val look: Look, val dark: Boolean) {
             a.splashScreen.setSplashScreenTheme(if (mode == Prefs.MODE_SYSTEM) 0 else if (mode == Prefs.MODE_DARK) look.dark else look.light)
         }
 
-        fun preview(ctx: Context, look: Look): Skin {
-            val dark = isDark(ctx)
+        fun preview(ctx: Context, look: Look, dark: Boolean = isDark(ctx)): Skin {
             return Skin(ContextThemeWrapper(ctx, if (dark) look.dark else look.light), look, dark)
         }
     }

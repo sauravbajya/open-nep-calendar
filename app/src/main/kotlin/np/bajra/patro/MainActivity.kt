@@ -3,13 +3,10 @@ package np.bajra.patro
 import android.app.Activity
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.Outline
-import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
-import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.PopupMenu
@@ -22,7 +19,6 @@ import np.bajra.patro.text.L10n
 import np.bajra.patro.ui.Art
 import np.bajra.patro.ui.CellArt
 import np.bajra.patro.ui.DayCard
-import np.bajra.patro.ui.Glass
 import np.bajra.patro.ui.GoToDate
 import np.bajra.patro.ui.Look
 import np.bajra.patro.ui.MonthModel
@@ -53,8 +49,7 @@ class MainActivity : Activity(), MonthView.Listener {
     private lateinit var dayCard: LinearLayout
     private var hero: LinearLayout? = null
     private var season: TextView? = null
-    private var glass: Glass? = null
-    private var nextText: TextView? = null
+    private var seasonBlock: Art.SeasonBlock? = null
     private lateinit var skinKey: String
     private lateinit var scroll: ScrollView
     private lateinit var todayBtn: TextView
@@ -148,13 +143,13 @@ class MainActivity : Activity(), MonthView.Listener {
         monthView.listener = this
         dayCard = Ui.vertical(this).apply { accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
         eventList = Ui.vertical(this)
-        val below = Ui.vertical(this, if (look == Look.GLASS) 18f else 12f)
+        val below = Ui.vertical(this, 12f)
         below.addView(dayCard, Ui.lp())
         below.addView(eventList, Ui.lp())
         scroll = ScrollView(this)
         scroll.addView(below)
-        // Gruvbox's status line runs over the padding, to both edges.
-        below.clipToPadding = false; below.clipChildren = false; dayCard.clipChildren = false
+        // Room for the shadows of the cards
+        below.clipToPadding = false; below.clipChildren = false; dayCard.clipChildren = false; eventList.clipChildren = false
 
         val root = Ui.vertical(this)
         val header = header(look, titles, tall)
@@ -174,75 +169,40 @@ class MainActivity : Activity(), MonthView.Listener {
         }
 
         val match = LinearLayout.LayoutParams.MATCH_PARENT
-        val side = when (look) { Look.CLASSIC -> 0f; Look.SEASON, Look.GRUVBOX, Look.BIG_DAY -> 8f; else -> 12f }
+        val side = if (onSeason) 8f else 12f
         val grid: View = when (look) {
-            Look.CATPPUCCIN, Look.MATERIAL -> FrameLayout(this).apply {
-                background = Ui.rounded(context, look.radius, R.attr.surface)
-                val p = Ui.dp(context, 6f); setPadding(p, p, p, p); addView(monthView)
-            }
+            Look.SEASON -> monthView
             Look.JADE -> FrameLayout(this).apply {
                 background = Art.Pane(context, "", null, Ui.color(R.attr.accent), 0)
+                elevation = Ui.dp(context, 5f).toFloat()
                 setPadding(Ui.dp(context, 6f), Ui.dp(context, 18f), Ui.dp(context, 6f), Ui.dp(context, 6f)); addView(monthView)
             }
-            Look.GLASS -> FrameLayout(this).apply {
-                val p = Ui.dp(context, 8f); setPadding(p, p, p, p); clip(this, 34f); addView(monthView)
+            else -> FrameLayout(this).apply {
+                val p = Ui.dp(context, if (pixel || look == Look.CLASSIC || look == Look.GRUVBOX) 3f else 6f)
+                setPadding(p, p, p, p); Ui.raise(this); addView(monthView)
             }
-            else -> monthView
         }
-        if (look == Look.GLASS) clip(scroll, 34f)
 
         if (landscape) {
             root.addView(header, Ui.lp())
             // Side by side; the grid scrolls on its own if the screen is too short for its rows.
             val columns = LinearLayout(this)
             val gridScroll = ScrollView(this).apply { addView(grid) }
-            if (onSeason) { gridScroll.setBackgroundColor(seasonColor()); seasonGrid = gridScroll }
-            columns.addView(gridScroll, Ui.lp(0, match, 1.3f).margins(this, l = if (onSeason) 0f else side))
-            columns.addView(scroll, Ui.lp(0, match, 1f).margins(this, l = if (look == Look.GLASS) 12f else 0f, r = if (look == Look.GLASS) 12f else 0f))
-            root.addView(columns, Ui.lp(h = 0, weight = 1f).margins(this, b = if (look == Look.GLASS) 8f else 0f))
+            if (onSeason) { gridScroll.setBackgroundColor(CellArt.mix(seasonColor(), 0xFF000000.toInt(), .22f)); seasonGrid = gridScroll }
+            else { gridScroll.setPadding(Ui.dp(this, side), Ui.dp(this, 4f), Ui.dp(this, 6f), Ui.dp(this, 12f)); gridScroll.clipToPadding = false }
+            columns.addView(gridScroll, Ui.lp(0, match, 1.3f))
+            columns.addView(scroll, Ui.lp(0, match, 1f))
+            root.addView(columns, Ui.lp(h = 0, weight = 1f))
         } else {
             if (onSeason) (header as LinearLayout).addView(grid, Ui.lp().margins(this, b = 10f))
             root.addView(header, Ui.lp())
             if (look == Look.BIG_DAY && tall) hero = Ui.vertical(this).also { root.addView(it, Ui.lp()) }
-            if (!onSeason) root.addView(grid, Ui.lp().margins(this, l = side, r = side))
-            val m = if (look == Look.GLASS) 12f else 0f
-            root.addView(scroll, Ui.lp(h = 0, weight = 1f).margins(this, l = m, r = m, t = m))
-        }
-        if (look == Look.GLASS) {
-            val bar = glassBar()
-            // Low screens have no height to spare, but room beside the title.
-            if (landscape) (header as LinearLayout).addView(bar, Ui.lp(0, Ui.dp(this, 56f), 1.6f))
-            else root.addView(bar, Ui.lp(h = Ui.dp(this, 56f)).margins(this, l = 12f, t = 12f, r = 12f, b = 12f))
-            val g = Glass(this)
-            glass = g
-            frame.addView(g, FrameLayout.LayoutParams(match, match))
-            val at = IntArray(2); val origin = IntArray(2)
-            fun rect(v: View) = RectF().apply {
-                v.getLocationInWindow(at); g.getLocationInWindow(origin)
-                val x = (at[0] - origin[0]).toFloat(); val y = (at[1] - origin[1]).toFloat()
-                set(x, y, x + v.width, y + v.height)
-            }
-            val shown = if (landscape) grid.parent as View else grid
-            root.viewTreeObserver.addOnGlobalLayoutListener {
-                g.setPanels(listOf(rect(shown), rect(scroll)) + (0 until bar.childCount).map { rect(bar.getChildAt(it)) })
-            }
-            monthView.onMark = { r, jump ->
-                if (r == null || !monthView.isLaidOut) g.setMark(null, jump)
-                else { val o = rect(monthView); g.setMark(RectF(r).apply { offset(o.left, o.top) }, jump) }
-            }
-            // The first layout: marks reported before it have no position yet.
-            monthView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> monthView.post { monthView.remark() } }
+            if (!onSeason) root.addView(grid, Ui.lp().margins(this, l = side, t = 6f, r = side))
+            root.addView(scroll, Ui.lp(h = 0, weight = 1f))
         }
         frame.addView(root, FrameLayout.LayoutParams(match, match))
         setContentView(frame)
         refreshStaticLabels()
-    }
-
-    private fun clip(v: View, radiusDp: Float) {
-        v.outlineProvider = object : ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: Outline) = outline.setRoundRect(0, 0, view.width, view.height, Ui.dp(view.context, radiusDp).toFloat())
-        }
-        v.clipToOutline = true
     }
 
     /** The colour of the six seasons of the Nepali year, two months each. */
@@ -275,16 +235,9 @@ class MainActivity : Activity(), MonthView.Listener {
                 fun shape(color: Int, l: Float, r: Float) = GradientDrawable().apply { setColor(Ui.color(color)); cornerRadii = floatArrayOf(l, l, r, r, r, r, l, l) }
                 prevBtn.filled(shape(R.attr.box2, o, i)); nextBtn.filled(shape(R.attr.box2, i, o)); todayBtn.filled(shape(R.attr.today, i, i))
                 todayBtn.setTextColor(Ui.color(R.attr.onToday))
+                for (b in arrayOf(prevBtn, nextBtn, todayBtn)) b.elevation = Ui.dp(this, 3f).toFloat()
+                bar.clipToPadding = false
                 bar.addView(prevBtn, Ui.lp(wrap, wrap)); bar.addView(todayBtn, Ui.lp(wrap, wrap).margins(this, l = 3f, r = 3f)); bar.addView(nextBtn, Ui.lp(wrap, wrap)); bar.addView(menuBtn)
-                return bar
-            }
-            Look.GLASS -> {
-                size(29f)
-                bar.setPadding(Ui.dp(this, 24f), Ui.dp(this, 6f), Ui.dp(this, 12f), Ui.dp(this, 10f))
-                subtitle.typeface = Ui.skin.bold
-                val halo = if (Ui.skin.dark) 0x8C050A1E.toInt() else 0x8CFFFFFF.toInt()
-                for (t in arrayOf(title, subtitle)) t.setShadowLayer(Ui.dp(this, 7f).toFloat(), 0f, 0f, halo)
-                bar.addView(titles, Ui.lp(0, wrap, 1f))
                 return bar
             }
             Look.SEASON -> {
@@ -308,10 +261,9 @@ class MainActivity : Activity(), MonthView.Listener {
                 return Ui.vertical(this).apply {
                     addView(bar, Ui.lp())
                     if (!beside) addView(about, Ui.lp())
-                    if (resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT) {
-                        val r = Ui.dp(context, 24f).toFloat()
-                        background = GradientDrawable().apply { cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, r, r, r, r) }
-                    } else background = GradientDrawable()
+                    val portrait = resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+                    background = Art.SeasonBlock(context, if (portrait) Ui.dp(context, 24f).toFloat() else 0f).also { seasonBlock = it }
+                    if (portrait) elevation = Ui.dp(context, 8f).toFloat()
                 }
             }
             Look.RETRO -> if (tall) {
@@ -358,7 +310,11 @@ class MainActivity : Activity(), MonthView.Listener {
         if (look == Look.GRUVBOX) title.setTextColor(Ui.color(R.attr.today))
         if (look == Look.JADE) title.setTextColor(Ui.color(R.attr.ring))
         bar.addView(titles, Ui.lp(0, wrap, 1f))
-        bar.addView(todayBtn); bar.addView(prevBtn); bar.addView(nextBtn); bar.addView(menuBtn)
+        val months = Ui.horizontal(this).apply { addView(todayBtn); addView(prevBtn); addView(nextBtn) }
+        if (look == Look.JADE) { months.background = Ui.rounded(this, 0f, R.attr.surface, R.attr.line); months.elevation = Ui.dp(this, 3f).toFloat() }
+        else Ui.raise(months, radiusDp = if (look == Look.GRUVBOX) 4f else 24f)
+        bar.clipToPadding = false
+        bar.addView(months, Ui.lp(wrap, wrap).margins(this, t = 4f, b = 4f)); bar.addView(menuBtn)
         return bar
     }
 
@@ -368,23 +324,6 @@ class MainActivity : Activity(), MonthView.Listener {
             scene.setBounds(bounds.left, bounds.top, bounds.right, bounds.bottom - bar.height)
             scene.draw(canvas)
         }
-    }
-
-    /** The floating controls of the glass look. */
-    private fun glassBar(): LinearLayout {
-        val bar = LinearLayout(this)
-        val match = LinearLayout.LayoutParams.MATCH_PARENT
-        val months = Ui.horizontal(this).apply { gravity = Gravity.CENTER; addView(prevBtn); addView(todayBtn); addView(nextBtn) }
-        todayBtn.setPadding(0, 0, 0, 0); todayBtn.setTextColor(Ui.color(R.attr.ink))
-        bar.addView(months, Ui.lp(Ui.dp(this, 146f), match))
-        nextText = Ui.text(this, "", 13f, bold = true).apply {
-            gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
-            val p = Ui.dp(context, 14f); setPadding(p, 0, p, 0)
-            setOnClickListener { DayCard.next(l, Repo.merged, todayEpoch)?.let { n -> jumpTo(n.date) } }
-        }
-        bar.addView(nextText, Ui.lp(0, match, 1f).margins(this, l = 10f, r = 10f))
-        bar.addView(FrameLayout(this).apply { addView(menuBtn, FrameLayout.LayoutParams(match, match)) }, Ui.lp(Ui.dp(this, 56f), match))
-        return bar
     }
 
     private fun refreshStaticLabels() {
@@ -406,9 +345,8 @@ class MainActivity : Activity(), MonthView.Listener {
         season?.let { s ->
             title.text = l.bsMonth(month)
             s.text = l.digits(year) + " · " + (if (model.provisional) l.provisional else seasonName())
-            val block = s.rootBlock()
-            (block.background as GradientDrawable).setColor(seasonColor())
-            ((monthView.parent as? View)?.takeIf { it is ScrollView })?.setBackgroundColor(seasonColor())
+            seasonBlock?.color = seasonColor()
+            ((monthView.parent as? View)?.takeIf { it is ScrollView })?.setBackgroundColor(CellArt.mix(seasonColor(), 0xFF000000.toInt(), .22f))
         }
         prevBtn.isEnabled = !(year == table.firstYear && month == 1)
         nextBtn.isEnabled = !(year == table.lastYear && month == 12)
@@ -416,7 +354,6 @@ class MainActivity : Activity(), MonthView.Listener {
         nextBtn.alpha = if (nextBtn.isEnabled) 1f else 0.3f
 
         renderDay()
-        nextText?.text = DayCard.next(l, merged, todayEpoch)?.let { "${it.name}\n${it.days}" } ?: ""
         if (firstFrameDone) renderEvents(model)
     }
 
@@ -428,19 +365,13 @@ class MainActivity : Activity(), MonthView.Listener {
         DayCard.fill(this, hero, dayCard, selectedEpoch, todayEpoch)
     }
 
-    /** The coloured header block of the season look, which holds this view. */
-    private fun View.rootBlock(): View {
-        var v: View = this
-        while (v.background !is GradientDrawable) v = v.parent as View
-        return v
-    }
-
     private fun renderEvents(model: MonthModel) {
         eventList.removeAllViews()
         eventList.addView(Ui.text(this, l.eventsIn(month), 14f, R.attr.ink2, bold = true).apply {
             setPadding(0, Ui.dp(this@MainActivity, 16f), 0, Ui.dp(this@MainActivity, 4f))
         })
         var any = false
+        val list = Ui.card(this).apply { val p = Ui.dp(context, 12f); setPadding(p, p / 2, paddingRight - Ui.dp(context, 4f), paddingBottom - Ui.dp(context, 8f)) }
         for (i in 0 until model.days) {
             val evs = Repo.merged.eventsOn(BsDate(year, month, i + 1))
             if (evs.isEmpty()) continue
@@ -466,11 +397,11 @@ class MainActivity : Activity(), MonthView.Listener {
                 l.note(ev.rec.noteNe, ev.rec.noteEn)?.let { names.addView(Ui.text(this, it, 12f, R.attr.ink2)) }
             }
             row.addView(names, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            if (e < todayEpoch) row.alpha = if (Ui.skin.look == Look.GLASS) 0.85f else 0.65f
+            if (e < todayEpoch) row.alpha = 0.65f
             row.setOnClickListener { onDayTapped(e) }
-            eventList.addView(row)
+            list.addView(row)
         }
-        if (!any) eventList.addView(Ui.text(this, l.noEvents, 14f, R.attr.ink2))
+        if (any) eventList.addView(list, Ui.lp()) else eventList.addView(Ui.text(this, l.noEvents, 14f, R.attr.ink2))
     }
 
     private fun changeMonth(delta: Int) = monthView.slideTo(delta)

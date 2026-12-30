@@ -9,6 +9,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -16,12 +17,17 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.Icon
 import android.os.Build
+import android.widget.RemoteViews
 import np.bajra.patro.MainActivity
 import np.bajra.patro.Prefs
+import np.bajra.patro.R
 import np.bajra.patro.cal.CalendarTable
 import np.bajra.patro.cal.TithiCache
 import np.bajra.patro.data.Repo
 import np.bajra.patro.text.L10n
+import np.bajra.patro.ui.CellArt
+import np.bajra.patro.ui.Look
+import np.bajra.patro.ui.Skin
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -114,7 +120,15 @@ object Tray {
         val eventText = events.joinToString(" · ") { l.eventName(it.rec.nameNe, it.rec.nameEn) }
         val dayDigits = Prefs.NE.digits(d.day) // always Nepali digits
 
-        val fingerprint = "$todayEpoch|$dayDigits|$title|$text|$eventText"
+        val look = Look.of(prefs.theme)
+        val light = Skin.preview(ctx, look, prefs.themeMode == Prefs.MODE_DARK)
+        val night = when (prefs.themeMode) {
+            Prefs.MODE_SYSTEM -> Skin.preview(ctx, look, true)
+            else -> light
+        }
+        val colors = intArrayOf(panel(light), panel(night), light.color(R.attr.accent), night.color(R.attr.accent)).joinToString(",")
+        val sysDark = Build.VERSION.SDK_INT < 31 && isNight(ctx)
+        val fingerprint = "$todayEpoch|$dayDigits|$title|$text|$eventText|${look.id}|${prefs.themeMode}|$colors|$sysDark"
         val active = nm.activeNotifications.any { it.id == ID }
         if (active && fingerprint == prefs.notifLastContent) return
 
@@ -138,10 +152,55 @@ object Tray {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentIntent(open)
             .setDeleteIntent(dismissed)
-        if (eventText.isNotEmpty()) b.setStyle(Notification.BigTextStyle().bigText("$text\n$eventText"))
+        val adDay = l.digits(LocalDate.ofEpochDay(todayEpoch).dayOfMonth)
+        fun view(layout: Int, body: String) = RemoteViews(ctx.packageName, layout).also { paint(ctx, it, light, night, title, body, dayDigits, adDay, tithi) }
+        b.setColor((if (isNight(ctx)) night else light).color(R.attr.accent))
+            .setStyle(Notification.DecoratedCustomViewStyle())
+            .setCustomContentView(view(R.layout.tray_small, if (eventText.isEmpty()) text else "$text · $eventText"))
+            .setCustomBigContentView(view(R.layout.tray_big, if (eventText.isEmpty()) text else "$text\n$eventText"))
         if (events.any { it.rec.holiday }) b.setSubText(l.holiday)
         nm.notify(ID, b.build())
         prefs.notifLastContent = fingerprint
+    }
+
+    private fun isNight(ctx: Context) =
+        ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+    /** The season look has light text on a dark block in both modes; the others use their card colour. */
+    private fun panel(s: Skin) = if (s.look == Look.SEASON) (if (s.dark) 0xFF0F3540.toInt() else 0xFF0E4A5A.toInt()) else s.color(R.attr.surface)
+
+    /**
+     * Fills a notification layout with the theme. From Android 12 it carries both versions, so it follows the
+     * system between light and dark by itself; before that it changes with the next refresh.
+     */
+    private fun paint(ctx: Context, v: RemoteViews, light: Skin, night: Skin, title: String, text: String, day: String, adDay: String, tithi: Int) {
+        v.setTextViewText(R.id.title, title)
+        v.setTextViewText(R.id.text, text)
+        val m = ctx.resources.displayMetrics
+        val la = CellArt(light, m); val na = CellArt(night, m)
+        val lb = badge(ctx, la, day, adDay, tithi)
+        if (Build.VERSION.SDK_INT >= 31) {
+            v.setColorInt(R.id.panel, "setColorFilter", panel(light), panel(night))
+            v.setColorInt(R.id.title, "setTextColor", la.ink, na.ink)
+            v.setColorInt(R.id.text, "setTextColor", la.ink2, na.ink2)
+            v.setIcon(R.id.badge, "setImageIcon", Icon.createWithBitmap(lb), Icon.createWithBitmap(if (night === light) lb else badge(ctx, na, day, adDay, tithi)))
+        } else {
+            val dark = isNight(ctx)
+            val a = if (dark) na else la
+            v.setInt(R.id.panel, "setColorFilter", panel(if (dark) night else light))
+            v.setTextColor(R.id.title, a.ink)
+            v.setTextColor(R.id.text, a.ink2)
+            v.setImageViewBitmap(R.id.badge, if (dark) badge(ctx, na, day, adDay, tithi) else lb)
+        }
+    }
+
+    /** Today's cell from the calendar, as a picture. */
+    private fun badge(ctx: Context, art: CellArt, day: String, adDay: String, tithi: Int): Bitmap {
+        val dp = ctx.resources.displayMetrics.density
+        val w = 54 * dp; val h = 64 * dp
+        val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+        art.draw(Canvas(bmp), 0f, 0f, w, h, day, adDay, "", tithi, isToday = true, isSelected = false, isFocused = false, isRed = false, hasEvent = false, eventHoliday = false)
+        return bmp
     }
 
     fun onDismissed(ctx: Context) {
