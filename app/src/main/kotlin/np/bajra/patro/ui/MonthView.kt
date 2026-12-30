@@ -8,7 +8,6 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.os.Bundle
 import android.view.GestureDetector
 import android.view.MotionEvent
@@ -48,23 +47,25 @@ class MonthView(context: Context) : View(context) {
     private val dp = resources.displayMetrics.density
     private val sp = resources.displayMetrics.scaledDensity
 
-    private val cText = context.getColor(R.color.text)
-    private val cSecondary = context.getColor(R.color.text_secondary)
-    private val cHoliday = context.getColor(R.color.holiday)
-    private val cAccent = context.getColor(R.color.accent)
-    private val cOnAccent = context.getColor(R.color.on_accent)
-    private val cDivider = context.getColor(R.color.divider)
-    private val cFocus = context.getColor(R.color.focus)
+    private val skin = Skin.now
+    private val art = CellArt(skin, resources.displayMetrics)
+    private val ruled = skin.look == Look.CLASSIC
 
-    private val bsPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 22 * sp; typeface = Typeface.DEFAULT_BOLD }
-    private val adPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.RIGHT; textSize = 11 * sp; color = cSecondary }
-    private val tithiPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 10.5f * sp; color = cSecondary }
-    private val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; textSize = 12 * sp; typeface = Typeface.DEFAULT_BOLD }
+    private val headPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER; textSize = skin.size(12f); typeface = skin.bold
+    }
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val linePaint = Paint().apply { color = cDivider; strokeWidth = 1f }
-    private val focusPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 2 * dp; color = cFocus }
+    private val linePaint = Paint().apply { color = skin.color(R.attr.line); strokeWidth = 1f }
+    /** Weekday pills of the Catppuccin look. */
+    private val pills = if (skin.look != Look.CATPPUCCIN) null
+        else if (skin.dark) intArrayOf(0x33FAB387, 0x33F9E2AF, 0x33A6E3A1, 0x3394E2D5, 0x3389B4FA, 0x33CBA6F7, 0x33F38BA8)
+        else intArrayOf(0x30FE640B, 0x30DF8E1D, 0x3040A02B, 0x30179299, 0x301E66F5, 0x308839EF, 0x30D20F39)
 
-    private val headerH = 30 * dp
+    /** Told where the selected day is (null: none in view), for looks that draw the selection behind the grid. */
+    var onMark: ((RectF?, Boolean) -> Unit)? = null
+    private val markRect = RectF()
+
+    private val headerH = (if (skin.look == Look.CATPPUCCIN || skin.look == Look.EIGHT_BIT) 36 else 30) * dp
     private var cellW = 0f
     private var cellH = 0f
     private val rect = RectF()
@@ -91,10 +92,13 @@ class MonthView(context: Context) : View(context) {
         settle?.cancel()
         dragging = false; dragX = 0f; neighbour = null; neighbourDelta = 0
         weekdayLabels = Array(7) { l.weekdayShort(it) }
+        // The pixel font breaks up ङ्ग, so it gets the other common spelling.
+        if (skin.look == Look.EIGHT_BIT && l.nepali) weekdayLabels[2] = "मंगल"
         weekendCols = BooleanArray(7) { weekend(it) }
         a11yFocused = -1
         requestLayout()
         invalidate()
+        mark(true)
         sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
 
@@ -103,6 +107,7 @@ class MonthView(context: Context) : View(context) {
         if (selected == index) return
         selected = index
         invalidate()
+        mark(false)
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -115,13 +120,14 @@ class MonthView(context: Context) : View(context) {
         val share = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) 1f else 0.6f
         val available = MeasureSpec.getSize(heightMeasureSpec) * share
         if (available > 0) ch = ch.coerceAtMost((available - headerH) / rows)
-        ch = ch.coerceAtLeast(maxOf(56 * dp, 52 * sp))
+        ch = ch.coerceAtLeast(if (skin.look == Look.EIGHT_BIT) maxOf(68 * dp, 62 * sp) else maxOf(56 * dp, 52 * sp))
         setMeasuredDimension(w, (headerH + ch * rows).toInt())
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         cellW = w / 7f
         cellH = (h - headerH) / (model?.rows ?: 5)
+        mark(true)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -130,12 +136,18 @@ class MonthView(context: Context) : View(context) {
         // Weekday header
         val hy = headerH / 2 - (headPaint.descent() + headPaint.ascent()) / 2
         for (c in 0 until 7) {
-            headPaint.color = if (weekendCols[c]) cHoliday else cSecondary
+            if (pills != null) {
+                rect.set(cellW * c + 3 * dp, headerH / 2 - 12 * dp, cellW * (c + 1) - 3 * dp, headerH / 2 + 12 * dp)
+                fillPaint.color = pills[c]
+                canvas.drawRoundRect(rect, 12 * dp, 12 * dp, fillPaint)
+                headPaint.color = art.ink
+            } else headPaint.color = if (weekendCols[c]) art.holiday else art.ink2
+            headPaint.textScaleX = 1f
+            val tw = headPaint.measureText(weekdayLabels[c])
+            if (tw > cellW - 4 * dp) headPaint.textScaleX = (cellW - 4 * dp) / tw
             canvas.drawText(weekdayLabels[c], cellW * c + cellW / 2, hy, headPaint)
         }
-        canvas.drawLine(0f, headerH, width.toFloat(), headerH, linePaint)
-
-        for (r in 1 until m.rows) {
+        if (ruled) for (r in 0 until m.rows) {
             val y = headerH + r * cellH
             canvas.drawLine(0f, y, width.toFloat(), y, linePaint)
         }
@@ -149,47 +161,30 @@ class MonthView(context: Context) : View(context) {
         val cellH = (height - headerH) / m.rows
         for (i in 0 until m.days) {
             val pos = m.offset + i
-            val col = pos % 7
-            val row = pos / 7
-            val left = dx + col * cellW
-            val top = headerH + row * cellH
-            val cx = left + cellW / 2
-
-            val today = i == m.todayIndex
-            if (today) {
-                rect.set(left + 3 * dp, top + 3 * dp, left + cellW - 3 * dp, top + cellH - 3 * dp)
-                fillPaint.color = cAccent
-                canvas.drawRoundRect(rect, 10 * dp, 10 * dp, fillPaint)
-            }
-            if (current && (i == a11yFocused || (i == selected && !today))) {
-                rect.set(left + 2 * dp, top + 2 * dp, left + cellW - 2 * dp, top + cellH - 2 * dp)
-                canvas.drawRoundRect(rect, 10 * dp, 10 * dp, focusPaint)
-            }
-
-            val red = m.holiday[i] || m.weekend[i]
-            bsPaint.color = if (today) cOnAccent else if (red) cHoliday else cText
-            val bsY = top + cellH * 0.55f
-            canvas.drawText(m.bsText[i], cx, bsY, bsPaint)
-
-            adPaint.color = if (today) cOnAccent else cSecondary
-            canvas.drawText(m.adText[i]!!, left + cellW - 7 * dp, top + 3 * dp + 11 * sp, adPaint)
-
-            // Tithi name, squeezed horizontally if it doesn't fit.
-            val tt = m.tithiText[i]!!
-            val maxW = cellW - 8 * dp
-            tithiPaint.color = if (today) cOnAccent else cSecondary
-            tithiPaint.textScaleX = 1f
-            val tw = tithiPaint.measureText(tt)
-            if (tw > maxW) tithiPaint.textScaleX = maxW / tw
-            canvas.drawText(tt, cx, top + cellH - 8 * dp, tithiPaint)
-
-            if (m.hasEvent[i]) {
-                fillPaint.color = if (today) cOnAccent else if (m.holiday[i]) cHoliday else cAccent
-                // Under the number, or in the top left corner when the row is too short for that.
-                if (cellH >= 66 * dp) canvas.drawCircle(cx, bsY + 7 * dp, 2.5f * dp, fillPaint)
-                else canvas.drawCircle(left + 11 * dp, top + 11 * dp, 2.5f * dp, fillPaint)
-            }
+            val left = dx + pos % 7 * cellW
+            if (left > width || left < -cellW) continue
+            art.draw(
+                canvas, left, headerH + pos / 7 * cellH, cellW, cellH, m.bsText[i], m.adText[i]!!, m.tithiText[i]!!, m.tithiValue[i],
+                isToday = i == m.todayIndex, isSelected = current && i == selected, isFocused = current && i == a11yFocused,
+                isRed = m.holiday[i] || m.weekend[i], hasEvent = m.hasEvent[i], eventHoliday = m.holiday[i],
+            )
         }
+    }
+
+    fun remark() = mark(true)
+
+    /** Reports the selected cell to [onMark]. */
+    private fun mark(jump: Boolean) {
+        val f = onMark ?: return
+        val m = model
+        if (m == null || selected !in 0 until m.days || dragX != 0f || cellW <= 0f) { f(null, jump); return }
+        val pos = m.offset + selected
+        val cx = (pos % 7 + 0.5f) * cellW
+        val ch = (height - headerH) / m.rows
+        val cy = headerH + (pos / 7 + 0.5f) * ch
+        val hh = minOf(ch - 2 * dp, 62 * dp) / 2
+        markRect.set(cx - 25 * dp, cy - hh, cx + 25 * dp, cy + hh)
+        f(markRect, jump)
     }
 
     private fun dayIndexAt(x: Float, y: Float): Int {
@@ -248,6 +243,7 @@ class MonthView(context: Context) : View(context) {
                 if (dragging) {
                     val x = (event.x - downX).coerceIn(-width.toFloat(), width.toFloat())
                     if (x != 0f) reveal(if (x < 0) 1 else -1)
+                    if (dragX == 0f && x != 0f) onMark?.invoke(null, false)
                     dragX = if (neighbour == null) x * 0.25f else x // resist at the end of the range
                     invalidate()
                     return true
@@ -281,6 +277,7 @@ class MonthView(context: Context) : View(context) {
 
     private fun slide(delta: Int) {
         val target = -delta * width.toFloat()
+        onMark?.invoke(null, false)
         val left = abs(target - dragX) / width.coerceAtLeast(1)
         var cancelled = false
         settle = ValueAnimator.ofFloat(dragX, target).apply {
@@ -293,7 +290,7 @@ class MonthView(context: Context) : View(context) {
                     settle = null
                     if (cancelled) return
                     if (delta != 0) listener?.onMonthSettled(delta) // sets the new model, which resets the drag
-                    else { dragX = 0f; neighbour = null; neighbourDelta = 0; invalidate() }
+                    else { dragX = 0f; neighbour = null; neighbourDelta = 0; invalidate(); mark(true) }
                 }
             })
             start()

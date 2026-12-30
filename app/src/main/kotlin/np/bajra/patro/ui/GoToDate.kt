@@ -79,7 +79,7 @@ object GoToDate {
                     result.text = l.outOfRange
                 }
             }
-            result.setTextColor(a.getColor(if (target == null) R.color.holiday else R.color.text))
+            result.setTextColor(Ui.color(if (target == null) R.attr.holiday else R.attr.ink))
         }
 
         fun configure(bs: Boolean, epochDay: Long) {

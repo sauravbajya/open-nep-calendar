@@ -11,6 +11,16 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean("nepali", true)
         set(v) = sp.edit().putBoolean("nepali", v).apply()
 
+    /** Light, dark or the phone's own setting: one of the MODE_ constants. */
+    var themeMode: Int
+        get() = sp.getInt("theme_mode", MODE_SYSTEM)
+        set(v) = sp.edit().putInt("theme_mode", v).apply()
+
+    /** Id of the chosen np.bajra.patro.ui.Look. */
+    var theme: String
+        get() = sp.getString("theme", null) ?: "classic"
+        set(v) = sp.edit().putString("theme", v).apply()
+
     /** Bit i set = weekday i (0 = Sunday) is a weekend day. Default: Saturday. */
     var weekendMask: Int
         get() = sp.getInt("weekend", 1 shl 6)
@@ -66,6 +76,9 @@ class Prefs private constructor(private val sp: SharedPreferences) {
     fun l10n() = if (nepali) NE else EN
 
     companion object {
+        const val MODE_SYSTEM = 0
+        const val MODE_LIGHT = 1
+        const val MODE_DARK = 2
         const val TRAY_BOTH = 0
         const val TRAY_NEPALI = 1
         const val TRAY_ENGLISH = 2

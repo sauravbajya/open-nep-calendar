@@ -63,7 +63,7 @@ object Editing {
         val old = ev?.rec
         val box = Ui.vertical(a, 20f)
         fun field(label: String, value: String, max: Int = 200): EditText {
-            box.addView(Ui.text(a, label, 13f, R.color.text_secondary))
+            box.addView(Ui.text(a, label, 13f, R.attr.ink2))
             val e = EditText(a).apply {
                 setText(value); contentDescription = label
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES

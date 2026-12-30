@@ -1,15 +1,6 @@
 <resources>
-    <color name="surface">#FFFFFFFF</color>
-    <color name="on_accent">#FFFFFFFF</color>
-    <color name="holiday_bg">#1AD32F2F</color>
-    <color name="event_bg">#1A1565C0</color>
+    <!-- Window colour until the chosen look is applied. The looks themselves are in looks.xml. -->
     <color name="bg">#FFFBF8F6</color>
-    <color name="text">#FF1C1B1F</color>
-    <color name="text_secondary">#FF6B6670</color>
-    <color name="holiday">#FFD32F2F</color>
-    <color name="accent">#FF1565C0</color>
-    <color name="divider">#1F000000</color>
-    <color name="focus">#FF1565C0</color>
     <color name="icon_bg">#FFC62828</color>
     <!-- Android 8.0 can only draw white navigation buttons, so it gets a black bar (see values-v27). -->
     <color name="nav_bar">#FF000000</color>

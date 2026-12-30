@@ -9,7 +9,9 @@ Kotlin and standard Android Views, with no third-party runtime libraries, ads or
   number in Nepali digits as its status bar icon
 - Your own events, hidden events and tithi corrections
 - Extra data from HTTPS URLs or files
-- Nepali and English, light and dark
+- Nepali and English
+- Eleven themes, each with a light and a dark version: Classic, Big day, Moon, Season, Liquid glass,
+  Gruvbox, Catppuccin, Material You (your wallpaper's colours from Android 12), Osaka Jade, Retro and 8-bit
 - Updates itself from this repo's releases, after asking you
 
 Where the calendar data comes from, and what is still unconfirmed, is in
@@ -122,6 +124,21 @@ When the government publishes the holidays for a new year in Nepal Rajpatra (for
 
 The same file also works without rebuilding: add it in the app under Settings → Data sources,
 from a file or an HTTPS URL. A source file may also be a list of year objects.
+
+## Themes
+
+`Look` in `ui/Skin.kt` lists the themes and their styles; the colours are in `res/values/looks.xml`.
+`ui/CellArt.kt` draws the day cells, `ui/DayCard.kt` the details, and `MainActivity.header` the top.
+Liquid glass bends its background with a shader from Android 13; older versions get frosted panels.
+
+Debug builds are a separate app (`np.bajra.patro.debug`), so they install next to the released one.
+
+### Fonts
+
+Subsets of these fonts are in `app/src/main/res/font`, under the
+[SIL Open Font License 1.1](data/assets/OFL.txt): Anek Devanagari (The Anek Project Authors),
+Baloo 2 (The Baloo 2 Project Authors), Khand (Indian Type Foundry), Devanagari Pixel
+(Shankar Sivarajan) and VT323 (The VT323 Project Authors).
 
 ## How data is combined
 

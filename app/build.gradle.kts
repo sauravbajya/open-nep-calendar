@@ -17,8 +17,8 @@ android {
         applicationId = "np.bajra.patro"
         minSdk = 26
         targetSdk = 37
-        versionCode = 3
-        versionName = "1.1.1"
+        versionCode = 4
+        versionName = "1.2"
     }
 
     signingConfigs {
@@ -33,6 +33,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Installs next to the released app instead of clashing with its signature.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

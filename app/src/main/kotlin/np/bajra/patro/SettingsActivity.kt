@@ -7,6 +7,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.net.Uri
 import android.os.Build
@@ -15,9 +16,9 @@ import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
@@ -30,7 +31,11 @@ import np.bajra.patro.data.SourceMeta
 import np.bajra.patro.data.SourceOps
 import np.bajra.patro.notify.Tray
 import np.bajra.patro.text.L10n
+import np.bajra.patro.ui.Art
+import np.bajra.patro.ui.Look
+import np.bajra.patro.ui.Skin
 import np.bajra.patro.ui.Ui
+import np.bajra.patro.ui.Ui.margins
 import np.bajra.patro.update.UpdateJob
 import np.bajra.patro.update.Updater
 import java.time.Instant
@@ -47,19 +52,17 @@ class SettingsActivity : Activity() {
     private var scrollToUpdates = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        Skin.apply(this)
         super.onCreate(savedInstanceState)
+        Skin.edgeToEdge(this)
         prefs = Prefs.get(this)
         scrollToUpdates = savedInstanceState == null && intent.getBooleanExtra(EXTRA_UPDATES, false)
         scroll = ScrollView(this)
         page = Ui.vertical(this, 16f)
         scroll.addView(page)
         scroll.setOnApplyWindowInsetsListener { v, insets ->
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
-                v.setPadding(b.left, b.top, b.right, b.bottom)
-            } else {
-                @Suppress("DEPRECATION") v.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop, insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            }
+            val b = Ui.bars(insets)
+            v.setPadding(b[0], b[1], b[2], b[3])
             insets
         }
         setContentView(scroll)
@@ -83,14 +86,14 @@ class SettingsActivity : Activity() {
 
     /** Starts a titled card; [box] is where the following items go. */
     private fun section(title: String) {
-        page.addView(Ui.text(this, title, 14f, R.color.accent, bold = true).apply {
+        page.addView(Ui.text(this, title, 14f, R.attr.accent, bold = true).apply {
             setPadding(Ui.dp(this@SettingsActivity, 4f), Ui.dp(this@SettingsActivity, 16f), 0, Ui.dp(this@SettingsActivity, 6f))
         })
         box = Ui.card(this).apply { val p = Ui.dp(this@SettingsActivity, 12f); setPadding(p, p, p, p) }
         page.addView(box, Ui.lp())
     }
 
-    private fun note(text: String) = box.addView(Ui.text(this, text, 13f, R.color.text_secondary))
+    private fun note(text: String) = box.addView(Ui.text(this, text, 13f, R.attr.ink2))
 
     fun build() {
         l = prefs.l10n()
@@ -107,9 +110,11 @@ class SettingsActivity : Activity() {
         lang.setOnCheckedChangeListener { _, id ->
             prefs.nepali = id == ne.id
             App.onSettingsChanged(this)
-            build()
+            if (Ui.skin.look == Look.EIGHT_BIT) recreate() else build() // it has one font per language
         }
         box.addView(lang)
+
+        buildTheme()
 
         // Weekend
         section(if (l.nepali) "सप्ताहान्त (बिदाका दिन)" else "Weekend days")
@@ -125,12 +130,12 @@ class SettingsActivity : Activity() {
                 setPadding(0, 0, 0, 0)
                 stateListAnimator = null
                 background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_checked), Ui.rounded(this@SettingsActivity, 10f, R.color.accent))
-                    addState(intArrayOf(), Ui.rounded(this@SettingsActivity, 10f, R.color.surface, R.color.divider))
+                    addState(intArrayOf(android.R.attr.state_checked), Ui.rounded(this@SettingsActivity, 10f, R.attr.accent))
+                    addState(intArrayOf(), Ui.rounded(this@SettingsActivity, 10f, R.attr.surface, R.attr.line))
                 }
                 setTextColor(ColorStateList(
                     arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                    intArrayOf(getColor(R.color.on_accent), getColor(R.color.text)),
+                    intArrayOf(Ui.color(R.attr.onAccent), Ui.color(R.attr.ink)),
                 ))
             }
             chip.setOnCheckedChangeListener { _, on ->
@@ -141,6 +146,46 @@ class SettingsActivity : Activity() {
         box.addView(days)
 
         buildMore()
+    }
+
+    private fun buildTheme() {
+        section(l.s("थिम", "Theme"))
+        val modes = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
+        val names = arrayOf(l.s("सिस्टम", "System"), l.s("उज्यालो", "Light"), l.s("अँध्यारो", "Dark"))
+        for ((value, name) in names.withIndex()) { // index = Prefs.MODE_ value
+            val rb = RadioButton(this).apply { id = View.generateViewId(); text = name; isChecked = prefs.themeMode == value }
+            rb.setOnClickListener { if (prefs.themeMode != value) { prefs.themeMode = value; themeChanged() } }
+            modes.addView(rb, RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        box.addView(modes)
+        note(l.s("हरेक थिमको उज्यालो र अँध्यारो रूप छ।", "Every theme has a light and a dark version."))
+
+        val row = Ui.horizontal(this)
+        val digits = Array(8) { l.digits(intArrayOf(14, 15, 16, 17, 29, 30, 31, 1)[it]) }
+        var chosen: View? = null
+        for (look in Look.entries) {
+            val on = look == Ui.skin.look
+            val item = Ui.vertical(this, 5f).apply {
+                background = GradientDrawable().apply { cornerRadius = Ui.dp(context, 18f).toFloat(); if (on) setStroke(Ui.dp(context, 2f), Ui.color(R.attr.accent)) }
+                addView(Art.Preview(context, Skin.preview(this@SettingsActivity, look), digits), Ui.lp(Ui.dp(context, 92f), Ui.dp(context, 108f)))
+                addView(Ui.text(context, l.s(look.ne, look.en), 12f, if (on) R.attr.accent else R.attr.ink, bold = on).apply {
+                    gravity = Gravity.CENTER; maxLines = 1; setPadding(0, Ui.dp(context, 5f), 0, Ui.dp(context, 3f))
+                }, Ui.lp(Ui.dp(context, 92f)))
+                contentDescription = l.s(look.ne, look.en) + if (on) l.s(", छानिएको", ", selected") else ""
+                isFocusable = true
+                setOnClickListener { if (!on) { prefs.theme = look.id; themeChanged() } }
+            }
+            if (on) chosen = item
+            row.addView(item, Ui.lp(LinearLayout.LayoutParams.WRAP_CONTENT).margins(this, r = 4f))
+        }
+        val strip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(row) }
+        box.addView(strip, Ui.lp().margins(this, t = 8f))
+        strip.post { chosen?.let { strip.scrollTo(it.left - (strip.width - it.width) / 2, 0) } }
+    }
+
+    private fun themeChanged() {
+        Skin.rememberForLaunch(this)
+        recreate() // the month view notices when it is shown again
     }
 
     private fun button(label: String, onClick: () -> Unit) =
@@ -227,7 +272,7 @@ class SettingsActivity : Activity() {
             note(l.s("तपाईंसँग सबैभन्दा नयाँ संस्करण छ।", "You have the latest version."))
         }
         Updater.error?.let {
-            box.addView(Ui.text(this, l.s("अद्यावधिक असफल: ", "Update failed: ") + it, 13f, R.color.holiday))
+            box.addView(Ui.text(this, l.s("अद्यावधिक असफल: ", "Update failed: ") + it, 13f, R.attr.holiday))
         }
         when (Updater.state) {
             Updater.State.CHECKING -> note(l.s("जाँच हुँदैछ…", "Checking…"))
@@ -297,7 +342,7 @@ class SettingsActivity : Activity() {
             l.s("अद्यावधिक: ", "Updated: ") + l.adDateShort(updated),
         ).joinToString(" · "))
         m.error?.let {
-            box.addView(Ui.text(this, l.s("पछिल्लो अद्यावधिक असफल, पुरानो डेटा राखिएको छ: ", "Last refresh failed, keeping the old data: ") + it, 13f, R.color.holiday))
+            box.addView(Ui.text(this, l.s("पछिल्लो अद्यावधिक असफल, पुरानो डेटा राखिएको छ: ", "Last refresh failed, keeping the old data: ") + it, 13f, R.attr.holiday))
         }
     }
 
