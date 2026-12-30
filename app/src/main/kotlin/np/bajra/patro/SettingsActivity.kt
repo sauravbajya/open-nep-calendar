@@ -51,9 +51,12 @@ class SettingsActivity : Activity() {
     private lateinit var scroll: ScrollView
     private var scrollToUpdates = false
 
+    private lateinit var skinKey: String
+
     override fun onCreate(savedInstanceState: Bundle?) {
         Skin.apply(this)
         super.onCreate(savedInstanceState)
+        skinKey = Skin.key(this)
         Skin.edgeToEdge(this)
         prefs = Prefs.get(this)
         scrollToUpdates = savedInstanceState == null && intent.getBooleanExtra(EXTRA_UPDATES, false)
@@ -70,6 +73,7 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        if (Skin.key(this) != skinKey) { recreate(); return } // light or dark has changed since
         Updater.listener = ::buildUpdates
         build()
         if (!Repo.loaded) Repo.load(this) { if (!isDestroyed) build() }
@@ -150,14 +154,20 @@ class SettingsActivity : Activity() {
 
     private fun buildTheme() {
         section(l.s("थिम", "Theme"))
-        val modes = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
-        val names = arrayOf(l.s("सिस्टम", "System"), l.s("उज्यालो", "Light"), l.s("अँध्यारो", "Dark"))
-        for ((value, name) in names.withIndex()) { // index = Prefs.MODE_ value
-            val rb = RadioButton(this).apply { id = View.generateViewId(); text = name; isChecked = prefs.themeMode == value }
-            rb.setOnClickListener { if (prefs.themeMode != value) { prefs.themeMode = value; themeChanged() } }
-            modes.addView(rb, RadioGroup.LayoutParams(0, RadioGroup.LayoutParams.WRAP_CONTENT, 1f))
+        val modes = arrayOf(
+            arrayOf(Prefs.MODE_SYSTEM to l.s("सिस्टम", "System"), Prefs.MODE_AUTO to l.s("अटो", "Auto")),
+            arrayOf(Prefs.MODE_LIGHT to l.s("उज्यालो", "Light"), Prefs.MODE_DARK to l.s("अँध्यारो", "Dark")),
+        )
+        for (pair in modes) {
+            val line = Ui.horizontal(this)
+            for ((value, name) in pair) {
+                val rb = RadioButton(this).apply { text = name; isChecked = prefs.themeMode == value }
+                rb.setOnClickListener { if (prefs.themeMode != value) { prefs.themeMode = value; themeChanged() } }
+                line.addView(rb, Ui.lp(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            box.addView(line, Ui.lp())
         }
-        box.addView(modes)
+        note(l.s("अटो: बिहान ६ देखि बेलुका ६ बजेसम्म उज्यालो, राति अँध्यारो।", "Auto: light from 6 AM to 6 PM, dark at night."))
         note(l.s("हरेक थिमको उज्यालो र अँध्यारो रूप छ।", "Every theme has a light and a dark version."))
 
         val row = Ui.horizontal(this)

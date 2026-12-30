@@ -26,6 +26,7 @@ import np.bajra.patro.cal.TithiCache
 import np.bajra.patro.data.Repo
 import np.bajra.patro.text.L10n
 import np.bajra.patro.ui.CellArt
+import np.bajra.patro.ui.Daylight
 import np.bajra.patro.ui.Look
 import np.bajra.patro.ui.Skin
 import java.time.LocalDate
@@ -121,7 +122,7 @@ object Tray {
         val dayDigits = Prefs.NE.digits(d.day) // always Nepali digits
 
         val look = Look.of(prefs.theme)
-        val light = Skin.preview(ctx, look, prefs.themeMode == Prefs.MODE_DARK, depth = true)
+        val light = Skin.preview(ctx, look, prefs.themeMode != Prefs.MODE_SYSTEM && Skin.isDark(ctx), depth = true)
         val night = when (prefs.themeMode) {
             Prefs.MODE_SYSTEM -> Skin.preview(ctx, look, true, depth = true)
             else -> light
@@ -233,7 +234,10 @@ object Tray {
             ctx, 2, Intent(ctx, TrayActionReceiver::class.java).setAction(ACTION_MIDNIGHT),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val at = Midnight.next(ZonedDateTime.now(ZoneId.systemDefault()))
+        val now = ZonedDateTime.now(ZoneId.systemDefault())
+        var at = Midnight.next(now)
+        // In Auto mode the notification also changes between light and dark.
+        if (Prefs.get(ctx).themeMode == Prefs.MODE_AUTO) at = minOf(at, Daylight.next(now))
         am.setWindow(AlarmManager.RTC, at, 15 * 60 * 1000L, pi)
     }
 

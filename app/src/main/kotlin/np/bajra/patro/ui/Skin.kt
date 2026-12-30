@@ -9,6 +9,7 @@ import android.util.SparseIntArray
 import android.util.TypedValue
 import android.view.ContextThemeWrapper
 import android.view.View
+import java.time.LocalTime
 import np.bajra.patro.Prefs
 import np.bajra.patro.R
 
@@ -66,9 +67,10 @@ class Skin(private val ctx: Context, val look: Look, val dark: Boolean, val dept
         lateinit var now: Skin
             private set
 
-        private fun isDark(ctx: Context): Boolean = when (Prefs.get(ctx).themeMode) {
+        fun isDark(ctx: Context): Boolean = when (Prefs.get(ctx).themeMode) {
             Prefs.MODE_LIGHT -> false
             Prefs.MODE_DARK -> true
+            Prefs.MODE_AUTO -> Daylight.isDark(LocalTime.now())
             else -> ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         }
 
@@ -98,10 +100,10 @@ class Skin(private val ctx: Context, val look: Look, val dark: Boolean, val dept
         /** The launch window can only follow the setting on Android 12+. */
         fun rememberForLaunch(a: Activity) {
             if (Build.VERSION.SDK_INT < 31) return
-            // A style fixes light or dark, so with "System" the default launch window is the safe choice.
+            // A style fixes light or dark, so with "System" and "Auto" the default launch window is the safe choice.
             val mode = Prefs.get(a).themeMode
             val look = Look.of(Prefs.get(a).theme)
-            a.splashScreen.setSplashScreenTheme(if (mode == Prefs.MODE_SYSTEM) 0 else if (mode == Prefs.MODE_DARK) look.dark else look.light)
+            a.splashScreen.setSplashScreenTheme(if (mode == Prefs.MODE_SYSTEM || mode == Prefs.MODE_AUTO) 0 else if (mode == Prefs.MODE_DARK) look.dark else look.light)
         }
 
         fun preview(ctx: Context, look: Look, dark: Boolean = isDark(ctx), depth: Boolean = Prefs.get(ctx).depth): Skin {

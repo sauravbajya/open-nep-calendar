@@ -104,7 +104,8 @@ class MainActivity : Activity(), MonthView.Listener {
 
     override fun onResume() {
         super.onResume()
-        if (Skin.key(this) != skinKey) { recreate(); return } // the theme was changed in Settings
+        if (Skin.key(this) != skinKey) { recreate(); return } // the theme was changed in Settings, or it got dark
+        watchDaylight()
         val newL = prefs.l10n()
         val now = LocalDate.now().toEpochDay()
         if (newL !== l || now != todayEpoch || prefs.weekendMask != weekendMask) {
@@ -113,6 +114,24 @@ class MainActivity : Activity(), MonthView.Listener {
             refreshStaticLabels()
             render()
         }
+    }
+
+    override fun onPause() {
+        window.decorView.removeCallbacks(daylight)
+        super.onPause()
+    }
+
+    /** Auto mode: changes the theme when morning or evening comes while the calendar is open. */
+    private val daylight = Runnable {
+        if (Skin.key(this) == skinKey) watchDaylight()
+        else if (hasWindowFocus()) recreate() // with a dialog open it waits for the next onResume
+    }
+
+    private fun watchDaylight() {
+        window.decorView.removeCallbacks(daylight)
+        if (prefs.themeMode != Prefs.MODE_AUTO) return
+        val now = java.time.ZonedDateTime.now()
+        window.decorView.postDelayed(daylight, np.bajra.patro.ui.Daylight.next(now) - now.toInstant().toEpochMilli() + 500)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

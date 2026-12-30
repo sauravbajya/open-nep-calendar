@@ -10,6 +10,7 @@ Kotlin and standard Android Views, with no third-party runtime libraries, ads or
 - Your own events, hidden events and tithi corrections
 - Extra data from HTTPS URLs or files
 - Nepali and English
+- Light, dark, like the system, or automatic by the time of day (light from 6 AM to 6 PM)
 - Ten themes, each with a light and a dark version: Classic, Big day, Moon, Season,
   Gruvbox, Catppuccin, Material You (your wallpaper's colours from Android 12), Osaka Jade, Retro and 8-bit
 - Updates itself from this repo's releases, after asking you

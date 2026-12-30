@@ -11,7 +11,7 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         get() = sp.getBoolean("nepali", true)
         set(v) = sp.edit().putBoolean("nepali", v).apply()
 
-    /** Light, dark or the phone's own setting: one of the MODE_ constants. */
+    /** Light, dark, the phone's own setting or by the time of day: one of the MODE_ constants. */
     var themeMode: Int
         get() = sp.getInt("theme_mode", MODE_SYSTEM)
         set(v) = sp.edit().putInt("theme_mode", v).apply()
@@ -84,6 +84,7 @@ class Prefs private constructor(private val sp: SharedPreferences) {
         const val MODE_SYSTEM = 0
         const val MODE_LIGHT = 1
         const val MODE_DARK = 2
+        const val MODE_AUTO = 3
         const val TRAY_BOTH = 0
         const val TRAY_NEPALI = 1
         const val TRAY_ENGLISH = 2
